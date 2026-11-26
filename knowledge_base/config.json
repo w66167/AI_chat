@@ -1,7 +1,11 @@
 {
   "corpus": {
-    "chunks_path": "data/handbook_chunks.jsonl",
-    "version": "hb-2017-v1",
+    "_note": "chunks_paths 是本次检索要装载的全部语料；每个知识库在 data/libraries.json 里各自声明自己那份文件。改了这个清单必须重建索引（指纹里含语料清单签名）。",
+    "chunks_paths": [
+      "data/handbook_chunks.jsonl",
+      "data/major_chunks.jsonl"
+    ],
+    "version": "hb-2017-v1+major-2025-v1",
     "max_chars": 500,
     "min_chars": 40,
     "exclude_articles": ["导语"]
@@ -41,7 +45,12 @@
     "mode": "hybrid",
     "candidates": 20,
     "rrf_k": 60,
-    "top_k": 3
+    "top_k": 3,
+    "lexical": {
+      "_note": "关键词路径的置信度曲线。语料从 586 块（只有手册）涨到 991 块（加进培养方案）后，BM25 的 IDF 整体抬高，150 题评测集上原始分中位涨了约 9%（新/旧 中位 1.087），原来 11.00 的判定线会把「校园卡丢了怎么挂失」这类无答案题放进来（拒答 16/20 → 14/20）。把中点从 9.0 挪到 9.3，判定线回到 11.3，拒答恢复 16/20、可答题作答 94/110。再改语料请按同样办法重新标定。",
+      "midpoint": 9.3,
+      "scale": 2.5
+    }
   },
   "paths": {
     "index_dir": "data/indexes",

@@ -226,7 +226,7 @@ async function run() {
   mine.onShow();
   await until(() => mine.data.libraries.length > 0, '我的页加载');
   assert.equal(mine.data.devMode, true);
-  assert.equal(mine.data.libraries.length, 4, '知识库介绍仍展示四个库的受众与主题');
+  assert.equal(mine.data.libraries.length, 5, '知识库介绍仍展示五个库的受众与主题');
   assert.ok(mine.data.libraries.every((item) => item.summary && !/待补|未接入|knowledge_base\/|content_status|index_ready/.test(item.summary)),
     '用户介绍不能包含维护说明');
   for (const name of ['choose', 'bind', 'codeChange', 'submitCode']) assert.equal(typeof mine[name], 'undefined', '我的不能提供修改角色方法 ' + name);
@@ -246,7 +246,7 @@ async function run() {
   mine.onShow();
   await until(() => mine.data.libraries.length > 0 && mine.data.role.name === '学生', '学生我的页');
   assert.equal(mine.data.role.name, '学生');
-  assert.deepEqual(mine.data.libraries.filter((l) => l.accessible).map((l) => l.name), ['国家教育法规', '学生手册']);
+  assert.deepEqual(mine.data.libraries.filter((l) => l.accessible).map((l) => l.name), ['国家教育法规', '学生手册', '计算机学院培养方案']);
   assert.equal(store.getMessages().length, 0);
   console.log('PASS 我的仅展示身份；退出清会话和待发送内容；从登录页重新选学生后权限扩大');
 
@@ -369,7 +369,7 @@ async function run() {
   mine = mount('mine');
   mine.onShow();
   await until(() => mine.data.libraries.length > 0 && mine.data.role.identityType === 'teacher', '教师我的页');
-  assert.equal(mine.data.libraries.filter((l) => l.accessible).length, 3);
+  assert.equal(mine.data.libraries.filter((l) => l.accessible).length, 4);
   home.onShow();
   assert.deepEqual(home.data.questions, [], '教师登录不能继续展示学生常问');
   await until(() => !home.data.loading && home.loadedFor === 'teacher', '教师首页常问');

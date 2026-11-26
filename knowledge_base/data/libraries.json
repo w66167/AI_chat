@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_note": "知识库注册表（唯一数据源）。身份→知识库的映射由每个知识库的 audience 推导。改完这个文件要跑 `python knowledge_base/scripts/export_libraries.py` 重新生成小程序端的 miniprogram/data/libraries.js，否则后端测试会报不同步。 多个知识库可以共用同一份 chunks_path，用 doc_index=[起,止]（含两端，对应切块里的 doc_index）划分各自的文件范围。",
+  "_note": "知识库注册表（唯一数据源）。身份→知识库的映射由每个知识库的 audience 推导。改完这个文件要跑 `python knowledge_base/scripts/export_libraries.py` 重新生成小程序端的 miniprogram/data/libraries.js，否则后端测试会报不同步。 每个知识库用 chunks_path 声明自己那份语料文件：检索层按 config.json 的 corpus.chunks_paths 把这几份拼成一份语料建索引，后端再按 chunks_path 反查一个知识块属于哪个库。多个知识库共用同一份语料时，用 doc_index=[起,止]（含两端，对应切块里的 doc_index）划分各自的文件范围。",
   "_identity_note": "app=true 的身份出现在用户端小程序；app=false 是管理端角色（知识维护人员 / 知识审核员），它们对系统负责而不是使用系统，因此只在知识维护流程（knowledge_base/scripts/kb_admin.py）里出现，不进用户端的身份切换。audience 里的 staff 覆盖这两个管理端角色。",
   "identities": [
     {
@@ -284,6 +284,42 @@
         4,
         28
       ]
+    },
+    {
+      "id": "computer-major-plans",
+      "name": "计算机学院培养方案",
+      "audience": [
+        "student",
+        "teacher",
+        "staff"
+      ],
+      "version": "major-2025-v1",
+      "updated_at": "2025-09-01",
+      "content_status": "ready",
+      "index_ready": true,
+      "scope_text": "杭州电子科技大学计算机学院（软件学院）· 2025 级 · 本科与第二学士学位",
+      "summary": "计算机学院（软件学院）2025 级三个专业的培养方案：计算机科学与技术、软件工程、计算机科学与技术（第二学士学位）。含培养目标、12 条毕业要求及观测点、毕业要求与培养目标的支撑关系、核心课程、学制与授予学位、学分分配与最低毕业学分要求、专业特色、有关说明，以及逐门课程的学分/学时/开课学期/考核方式与「课程—毕业要求」对应关系（共 433 块）。",
+      "documents": [
+        {
+          "title": "《杭州电子科技大学2025级计算机科学与技术专业培养方案》",
+          "version": "2025级",
+          "updated_at": "2025-09-01",
+          "pages": 15
+        },
+        {
+          "title": "《杭州电子科技大学2025级软件工程专业培养方案》",
+          "version": "2025级",
+          "updated_at": "2025-09-01",
+          "pages": 15
+        },
+        {
+          "title": "《杭州电子科技大学2025级计算机科学与技术（第二学士学位）专业培养方案》",
+          "version": "2025级",
+          "updated_at": "2025-09-01",
+          "pages": 8
+        }
+      ],
+      "chunks_path": "data/major_chunks.jsonl"
     },
     {
       "id": "staff-handbook",

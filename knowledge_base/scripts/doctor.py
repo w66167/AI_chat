@@ -63,10 +63,9 @@ def main():
         report('config.json 可解析', False, str(e)[:60], '检查 JSON 语法（多余逗号/中文引号）')
         return 1
 
-    chunks_path = cfg['corpus']['chunks_path']
-    if not os.path.isabs(chunks_path):
-        chunks_path = os.path.join(cfg.root, chunks_path)
-    report('语料文件存在', os.path.exists(chunks_path), chunks_path)
+    from kb.corpus import chunks_paths
+    for chunks_path in chunks_paths(cfg):
+        report('语料文件存在', os.path.exists(chunks_path), chunks_path)
 
     # 3. 模型缓存
     cache = os.path.join(cfg.root, cfg['embedder']['cache_dir'])

@@ -10,7 +10,10 @@ from copy import deepcopy
 
 DEFAULT = {
     'corpus': {
+        # 单值 chunks_path 仍然兼容（只有一个知识库时用得上）；
+        # 多个知识库时用 chunks_paths，顺序即索引里的拼接顺序，必须稳定。
         'chunks_path': 'data/handbook_chunks.jsonl',
+        'chunks_paths': ['data/handbook_chunks.jsonl'],
         'version': 'hb-2017-v1',
         'max_chars': 500,      # 检索单元长度上限（bge 512 token 限制的保守值）
         'min_chars': 40,       # 拆到这么短就不再拆
@@ -51,6 +54,13 @@ DEFAULT = {
     },
     'retrieval': {
         'top_k': 3,
+        # 关键词路径的置信度曲线（S 形）：把无上界的 BM25 分压到 0~1。
+        # 语料规模变了要重新标定——IDF 会整体抬高，同一批题目的原始分跟着涨，
+        # 中点不动就会把原来拒答的问题放进门槛里。
+        'lexical': {
+            'midpoint': 9.0,
+            'scale': 2.5,
+        },
     },
 }
 

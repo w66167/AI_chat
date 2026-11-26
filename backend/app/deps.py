@@ -33,19 +33,20 @@ def _build_lexical(cfg):
     import json
     import os
 
-    from kb.corpus import load_chunks
+    from kb.corpus import load_all_chunks
     from kb.lexical import FieldedBM25Retriever, faq_map
-    path = cfg.kb['corpus']['chunks_path']
-    if not os.path.isabs(path):
-        path = os.path.join(cfg.kb.root, path)
-    chunks = load_chunks(path)
+    chunks = load_all_chunks(cfg.kb)
     try:
         with open(os.path.join(cfg.kb.root, 'data', 'handbook_qa.json'), encoding='utf-8') as f:
             entries = json.load(f)['entries']
     except (OSError, ValueError, KeyError):
         entries = []
+    # config.json 里带下划线的是说明文字（_note），不能当构造参数传进去
+    lexical = {k: v for k, v in (cfg.kb['retrieval'].get('lexical') or {}).items()
+               if not k.startswith('_')}
     return FieldedBM25Retriever({c.id: c for c in chunks}, chunks, faq_map(entries, chunks),
-                                exclude_articles=cfg.kb['corpus'].get('exclude_articles') or ())
+                                exclude_articles=cfg.kb['corpus'].get('exclude_articles') or (),
+                                **lexical)
 
 
 def get_retriever():

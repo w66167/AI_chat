@@ -114,14 +114,14 @@ console.log('PASS 页面事件处理函数齐全；取数据的页面都有失�
 
 // ---- 知识库注册表：与后端共用 knowledge_base/data/libraries.json
 assert.equal(registry.meta.source, 'knowledge_base/data/libraries.json');
-assert.deepEqual(registry.libraries.map((item) => item.id), ['public-guide', 'visitor-guide', 'student-handbook', 'staff-handbook']);
-assert.deepEqual(registry.libraries.map((item) => item.name), ['国家教育法规', '杭电游客参观指南', '学生手册', '教职工手册']);
+assert.deepEqual(registry.libraries.map((item) => item.id), ['public-guide', 'visitor-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']);
+assert.deepEqual(registry.libraries.map((item) => item.name), ['国家教育法规', '杭电游客参观指南', '学生手册', '计算机学院培养方案', '教职工手册']);
 // 游客参观指南只给游客；和教职工手册一样内容待补，没有语料也没接入检索
 const visitor = registry.libraries.find((item) => item.id === 'visitor-guide');
 assert.deepEqual(visitor.audience, ['guest']);
 assert.equal(visitor.content_status, 'pending');
 assert.equal(visitor.index_ready, false);
-assert.deepEqual(registry.libraries.filter((item) => item.index_ready).map((item) => item.id), ['public-guide', 'student-handbook']);
+assert.deepEqual(registry.libraries.filter((item) => item.index_ready).map((item) => item.id), ['public-guide', 'student-handbook', 'computer-major-plans']);
 // 按下标取会随注册表新增条目而错位，这里按 id 取
 const publicGuide = registry.libraries.find((item) => item.id === 'public-guide');
 const studentHandbook = registry.libraries.find((item) => item.id === 'student-handbook');
@@ -206,7 +206,7 @@ store.signOut();
 store.completeLogin(session('student', { token: 'student-token' }));
 assert.equal(store.role().name, '学生');
 assert.equal(store.getMessages().length, 0, '退出后以学生登录：游客对话失效');
-assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'student-handbook'], '游客参观指南只给游客');
+assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'student-handbook', 'computer-major-plans'], '游客参观指南只给游客');
 
 // ---- 在校身份的对话写入本机，最多 120 条
 store.appendMessages([question, answer]);
@@ -220,7 +220,7 @@ assert.equal(store.getMessages().length, 120);
 store.signOut();
 store.completeLogin(session('teacher', { token: 'teacher-token' }));
 assert.equal(store.getMessages().length, 0, '退出后以教师登录：学生对话已清空');
-assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'student-handbook', 'staff-handbook']);
+assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']);
 
 // ---- 存储失败要报出来；退出登录清掉令牌与身份、保留设备号
 store.appendMessages([question, answer]);

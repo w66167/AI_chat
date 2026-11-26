@@ -1,0 +1,38 @@
+{
+ "source": "4-计算机学院.pdf",
+ "pages": 39,
+ "chunks": 433,
+ "chars": 55881,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级计算机科学与技术专业培养方案",
+   "page_start": 2,
+   "page_end": 16,
+   "chunks": 179,
+   "chars": 23758,
+   "chapters": 17,
+   "articles": 127
+  },
+  {
+   "index": 2,
+   "name": "杭州电子科技大学2025级软件工程专业培养方案",
+   "page_start": 17,
+   "page_end": 31,
+   "chunks": 181,
+   "chars": 22383,
+   "chapters": 17,
+   "articles": 128
+  },
+  {
+   "index": 3,
+   "name": "杭州电子科技大学2025级计算机科学与技术（第二学士学位）专业培养方案",
+   "page_start": 32,
+   "page_end": 39,
+   "chunks": 73,
+   "chars": 9740,
+   "chapters": 14,
+   "articles": 46
+  }
+ ]
+}

@@ -9,7 +9,8 @@
 ```text
 knowledge_base/
   scripts/
-    parse_handbook.py        PDF → 分页文本 → 文档/章/节/条切块（零第三方依赖）
+    parse_handbook.py        《学生手册》PDF → 分页文本 → 文档/章/节/条切块（零第三方依赖）
+    parse_major_plan.py      《计算机学院培养方案》PDF → 分页文本 → 章节/毕业要求/课程切块（需要 PyMuPDF）
     check_kb.py              校验问答条目的出处可定位、字段完整、页码一致
     export_miniprogram.py    导出小程序可直接 require 的 handbook.js
     export_libraries.py      把 data/libraries.json 导出成小程序的知识库注册表（含 --check）
@@ -17,6 +18,7 @@ knowledge_base/
     build_eval_set.py        生成 150 条评测问题集（题目表可读可改）
     check_eval_set.py        校验问题集：命中目标存在、必含词在原文中、题型与期望匹配
     score_eval.py            打分：关键词基线自测，或对真实系统输出评分
+    verify_major_kb.py       验收：用真实检索链问一批培养方案问题，看有没有命中
   data/
     libraries.json           知识库注册表：身份 → 可访问哪些知识库（唯一数据源）
     handbook_pages.json      206 页清洗后文本（含页脚页码）
@@ -25,6 +27,10 @@ knowledge_base/
     handbook_chunks.jsonl    586 个 RAG 切块（文档/章/节/条/页码/原文）
     handbook_qa.json         30 条问答条目（含出处与审核状态）
     handbook.js              handbook_qa.json 的小程序版本
+    major_fulltext.txt       培养方案 39 页带页码标记的全文，供人工校对
+    major_pages.json         培养方案分页文本
+    major_docs.json          三个专业的清单：起止页、块数、字数
+    major_chunks.jsonl       433 个培养方案切块（专业/章节/条/页码/原文）
     eval_questions.json      150 条评测问题（含命中目标、期望行为、必含词）
 ```
 
@@ -39,50 +45,66 @@ knowledge_base/data/libraries.json
             （由 scripts/export_libraries.py 生成，不要手改）
 ```
 
-现在的三个知识库：
+**检索层只有一份语料、一份索引。** 每个知识库用自己的 `chunks_path` 声明它那份语料文件，
+`config.json` 的 `corpus.chunks_paths` 把这几份按固定顺序拼在一起建索引
+（`kb/corpus.py` 的 `chunks_paths()` / `load_all_chunks()`）。
+后端再用 `chunks_path` 反查「这个知识块属于哪个库」，按身份过滤命中。
 
-| id | 名称 | 面向身份 | 内容状态 | 检索索引 |
+现在的五个知识库：
+
+| id | 名称 | 面向身份 | 内容状态 | 语料 |
 | --- | --- | --- | --- | --- |
-| `public-guide` | 国家教育法规 | 游客及所有登录身份 | ready（手册第 1–3 份文件，119 块） | **已接入** |
-| `student-handbook` | 学生手册 | 学生、教师、维护、审核 | ready（手册第 4–28 份文件，467 块） | **已接入** |
-| `staff-handbook` | 教职工手册 | 教师、维护、审核 | **pending（内容待补）** | 未接入 |
+| `public-guide` | 国家教育法规 | 游客及所有登录身份 | ready（手册第 1–3 份文件，119 块） | `handbook_chunks.jsonl`，`doc_index=[1,3]` |
+| `visitor-guide` | 杭电游客参观指南 | 游客 | **pending（内容待补）** | 无 |
+| `student-handbook` | 学生手册 | 学生、教师、维护、审核 | ready（手册第 4–28 份文件，467 块） | `handbook_chunks.jsonl`，`doc_index=[4,28]` |
+| `computer-major-plans` | 计算机学院培养方案 | 学生、教师、维护、审核 | ready（2025 级三个专业，433 块） | `major_chunks.jsonl` |
+| `staff-handbook` | 教职工手册 | 教师、维护、审核 | **pending（内容待补）** | `staff_chunks.jsonl`（文件还没建） |
 
-前两个知识库来自同一份 PDF、共用一份语料 `handbook_chunks.jsonl` 和同一个索引，
+国家教育法规与学生手册来自同一份 PDF、共用一份语料和同一个索引，
 用注册表里的 `doc_index: [起, 止]`（含两端，对应切块的 `doc_index`）划分各自的文件范围。
 手册开头三份是教育部规章，属公开法规，所以单独成库对游客开放；其余 25 份校内规章需要在校身份。
+培养方案是另一个 PDF，单独一份语料文件，整个文件都归 `computer-major-plans`。
 
 ### 新增或补内容：五步
 
 1. 把语料做成切块文件，每行一个 JSON，字段与 `handbook_chunks.jsonl` 一致：
 
    ```json
-   {"id":"sf-001","doc":"教职工请假规定","article":"第五条","source":"《教职工请假规定》第五条 · 第3页","text":"……","page_start":3,"page_end":3,"chapter":"考勤"}
+   {"id":"hb-1001","doc":"……培养方案","doc_index":1,"chapter":"三、毕业要求","section":"",
+    "article":"毕业要求1 工程知识","page_start":2,"page_end":2,
+    "source":"《……》毕业要求1 工程知识 第2页","text":"……","chars":245,"needs_review":false}
    ```
 
-   放到 `data/staff_chunks.jsonl`（文件名与注册表里的 `chunks_path` 一致即可）。
-2. 编辑 `data/libraries.json`：把该知识库的 `content_status` 改成 `ready`，
-   `documents` 补上真实文件名/版本/日期。
-3. 建索引（会把 `chunks_path` 指向的语料嵌入成向量）：
+   - `id` **必需且全局唯一**，形状务必是 `hb-数字`（后端 `llm.py` 的「编造数字」校验靠这个形状识别引用编号）。
+     手册占 `hb-001`–`hb-586`，培养方案从 `hb-1001` 起，新增库请另开号段。
+   - `doc_index` 只在「多个库共用一份语料」时用来划分范围；独立文件的库不需要它。
+2. 编辑 `data/libraries.json`：新增一个库对象，`chunks_path` 指向第 1 步的文件，
+   `content_status` 改成 `ready`，`documents` 补上真实文件名/版本/日期。
+3. 编辑 `config.json` 的 `corpus.chunks_paths`，把新语料文件加进去（顺序即索引拼接顺序），
+   并把 `corpus.version` 加一段——语料变了但版本没变时，`build_index.py` 会认为指纹一致而跳过。
+4. 建索引，然后把注册表里的 `index_ready` 改成 `true`：
 
    ```powershell
-   & $py scripts\build_index.py
+   & $py scripts\build_index.py --rebuild
    ```
 
-   建完把注册表里的 `index_ready` 改成 `true`。**没建索引就写 `true` 会检索不到内容。**
-4. 重新生成小程序端注册表：
+   **没建索引就写 `true` 也没用**：命中会被 `filter_hits` 按归属过滤掉，表现是「库显示可查但什么都查不到」。
+5. 重新生成小程序端注册表，再跑两侧检查：
 
    ```powershell
    & $py scripts\export_libraries.py
-   ```
-5. 跑两侧的检查，确认没有不同步：
-
-   ```powershell
    & $py scripts\export_libraries.py --check     # 后端与前端注册表是否一致
    & $py ..\backend\tests\test_libraries.py      # 身份路由与出处标注
+   & $py ..\backend\tests\test_service.py        # 接口与行为（不需要显卡）
    ```
 
 > `index_ready=false` 的知识库，后端**不会**拿别的库的内容冒充它：
 > 答案末尾会注明「某某知识库尚未接入检索，本次没有检索它」。
+
+> **加完语料要重新标定关键词路径的阈值。** `config.json` 的 `retrieval.lexical.midpoint`
+> 是那条把 BM25 分压到 0~1 的 S 曲线的中点。语料变大后 IDF 整体抬高，同一批题目的原始分
+> 跟着涨（实测 586 块 → 991 块时中位涨了 8.7%），中点不动就会把原来拒答的问题放进门槛里。
+> 做法：用 150 题评测集跑一遍，把中点挪到「无答案题拒掉 16/20、可答题尽量多」的位置。
 
 ## 管理端：知识维护与审核
 
@@ -125,26 +147,44 @@ python scripts\kb_admin.py log --limit 10
 ## 复现
 
 ```powershell
-$py = "C:\Users\zaaaaaaaaaas\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe"
+# 语料解析与建索引要用装了 PyMuPDF / torch 的 .venv；纯接口测试用系统 python 即可
+$py = "knowledge_base\.venv\Scripts\python.exe"
 
-# 1. 解析 PDF，生成分页文本与切块语料
+# 1. 解析《学生手册》PDF，生成分页文本与切块语料
 & $py scripts\parse_handbook.py --pdf "C:\Users\zaaaaaaaaaas\Downloads\学生手册.pdf" --out data
 
-# 2. 校验问答条目能否追回原文
+# 2. 解析《计算机学院培养方案》PDF（39 页，三个专业）
+& $py scripts\parse_major_plan.py --pdf "C:\Users\zaaaaaaaaaas\Downloads\Documents\4-计算机学院.pdf" --out data
+
+# 3. 校验问答条目能否追回原文
 & $py scripts\check_kb.py
 
-# 3. 导出小程序模块（加 --publish 则把条目置为已发布，仅用于演示）
+# 4. 建索引（改过任何一份语料都要 --rebuild）
+& $py scripts\build_index.py --rebuild
+
+# 5. 验收培养方案检索（真实 hybrid+rerank 链路，20 个问题）
+& $py scripts\verify_major_kb.py
+
+# 6. 导出小程序模块（加 --publish 则把条目置为已发布，仅用于演示）
 & $py scripts\export_miniprogram.py
 
-# 4. 生成并校验评测问题集
+# 7. 生成并校验评测问题集
 & $py scripts\build_eval_set.py
 & $py scripts\check_eval_set.py
 
-# 5. 跑关键词基线，确认题库可解
+# 8. 跑关键词基线，确认题库可解
 & $py scripts\score_eval.py --baseline
+
+# 9. 两侧注册表检查 + 后端测试
+& $py scripts\export_libraries.py --check
+& $py ..\backend\tests\test_libraries.py
+& $py ..\backend\tests\test_service.py
+node ..\backend\tests\smoke_miniprogram.js      # 需要 Node，脚本会自己起后端
 ```
 
 ## 语料统计
+
+**《学生手册》**（`handbook_chunks.jsonl`，供 `public-guide` + `student-handbook` 两个库共用）
 
 | 项目 | 数值 |
 | --- | --- |
@@ -157,13 +197,77 @@ $py = "C:\Users\zaaaaaaaaaas\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\
 
 按文档：普通高等学校学生管理规定 68 条、本科学生学籍管理规定 64 条、学生纪律处分实施细则 38 条、学生伤害事故处理办法 40 条、学生校内申诉管理规定 31 条、学生住宿管理规定 51 条、社团管理条例 39 条等。
 
+**《计算机学院培养方案》**（`major_chunks.jsonl`，供 `computer-major-plans`）
+
+| 项目 | 数值 |
+| --- | --- |
+| 页数 | 39（3 个专业：计算机科学与技术 / 软件工程 / 计算机科学与技术（第二学士学位），均 2025 级） |
+| 切块数 | 433（课程 301、章节 57、毕业要求本体 39、观测点 24、选修规则 9、毕业要求总览 3） |
+| 正文字数 | 55,881 |
+| 块长度中位数 | 131 字 |
+
+每块都是一个能被单独引用的原子事实，共五类：
+
+1. **章节块**：专业名称与代码、培养目标、主干学科、核心课程、学制与授予学位、学分分配、
+   最低毕业学分要求、学时学分统计、专业特色。学制与学位各自只有几个字，单独成块检索不到，
+   合成一块并带上专业名。
+2. **毕业要求块**：每条拆成「本体」与「观测点」两块，另有一块 12 条名称的**总览**。
+   本体必须短——300 多个课程块都写着「支撑毕业要求第3、第5条」，如果把观测点并进本体，
+   长块在 BM25 的长度归一化下会被这些 40 字的课程短块顶掉（实测「毕业要求3 是什么」
+   排到第 267 名，切开后进前 3）。
+3. **支撑关系块**：写成「培养目标 ← 毕业要求」的倒排形式。正排写法里「毕业要求1…12」
+   各出现一次，会把任何「毕业要求N 是什么」的提问抢到第一位（实测如此）。
+4. **课程块**：一门课一块，把「课程与毕业要求对应关系表」的支撑关系并进「教学进程计划表」的
+   学分/学时/开课学期/考核方式，正文里带专业名（三个专业有同名课程）。
+5. **选修规则块**：夹在教学进程表里的选修要求（通识选修怎么分、模块选修至少选多少分）。
+
+### 培养方案检索验收
+
+`scripts/verify_major_kb.py` 用真实生产链路（hybrid + rerank）跑 20 个自然问法，
+其中 19 个有明确期望，**当前 19/19 命中 Top-3**，包括：
+
+- 「毕业要求3 是什么？」→ 三个专业的毕业要求3 本体
+- 「计算机科学与技术专业有哪些毕业要求？」→ 毕业要求总览
+- 「毕业要求8 支撑哪些培养目标？」→ 支撑关系矩阵
+- 「计算机科学与技术（第二学士学位）要读几年？」→ 学制与授予学位
+- 「数据结构是几学分，第几个学期开？」→ 三个专业的课程块
+- 跨库干扰检查：「宿舍几点熄灯？」「挂科了还能补考吗？」仍落在学生手册，没被培养方案抢走
+
+调这块语料踩过的三个坑（都写进上面的五类里了，改动前分别命中 12/17）：
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| 「毕业要求3 是什么」被「支撑关系」抢走 | 正排写法里 12 个毕业要求号各出现一次，词面最全 | 支撑关系改成倒排 |
+| 「第二学士学位要读几年」命中选修规则 | 学制块只有 10 个字，向量与 BM25 都给不出信号 | 学制 + 授予学位合并，并带专业名 |
+| 加进 300 个课程块后「毕业要求3」掉到 267 名 | 课程块也重复「毕业要求3、毕业要求5」，短块在长度归一化下占优 | 课程块的支撑写法改成「第3、第5条」，并把毕业要求拆成本体 + 观测点 |
+
 ## 这份 PDF 的坑（都能复现）
+
+《学生手册》：
 
 1. **文本层是 OCR 出来的，而且按字形片段排布**。直接读文本层得到的是「第一行尾 + 第二行首」交错乱码。脚本用字形坐标重排：同一视觉行的片段按 x 排序，y 抖动 ≤2pt 视为同行。这样做才对上「第一章 总则 / 第一条 为规范……」的语序。
 2. **固定的字形替换错误**：`渊/冤` = `（/）`、`尧` = `、`、`咱` = `[`、文号里的 `暂/页/也` = `]/[/[`。注意这些替换必须带上下文——`暂` 在正文里是常用字（暂缓注册、暂行规定），全局替换会把「暂缓注册」改成「]缓注册」。脚本只在数字之间做替换。
 3. **同名不同体的编号**。有的文件按「第X条」编排，有的直接「一、」「（一）」。先判断该文件是否含「第X条」，再决定切块边界，否则整篇文件切不出块（医疗相关规定最初就是 0 块）。
 4. **假条标题**。「第二条所列情况者，授予……」这种跨行衔接语形似条标题，必须排除，否则同一条会被切成两半、页码定位也会错。
 5. **表格页单独剔除**（123—126 创新学分一览表、136—137 奖学金金额表、186—187 保险赔付表、197—205 社团附件表）。这些页现在是纯文本丢了表格结构，需要人工整理成结构化字段后再入库。
+
+《计算机学院培养方案》：
+
+1. **文本层是好的**，字体带 ToUnicode，`get_text()` 直接拿到正确中文——不需要手册那套按坐标重排（但 PowerShell 控制台会显示成乱码，别被误导，要写文件再看）。
+2. **真表格占了全文一多半**，只读文本层会退化成「一格一行、● 的位置全丢」。
+   `parse_major_plan.py` 用 `page.find_tables()` 取结构化单元格，这是这份 PDF 能不能用的关键。
+3. **纵向合并单元格要向下继承**：教学进程表的「课程类别/课程性质/模块」只在每组第一行出现，
+   不继承就会丢掉课程的归属。
+4. **单元格内中文按列宽换行**（「课内 / 教学」「专业基 / 础类 17分」）。直接换成空格会得到
+   「课内 教学」这种断词文本；英文换行（Computer / Science）又必须留空格。
+   脚本只在换行两侧都是 ASCII 字母数字时才补空格。
+5. **两张表的课程名对不齐**：对应关系表写「大学物理B1/物理学原理及工程应用B1」表示二选一、
+   写「高等数学A1/A2」表示系列课。脚本先按归一化名精确匹配，剩下的按「/」摊回进程表里的那几门课，
+   两边都对不上的（「大学英语类」「通识选修课」）单独成块。
+6. **三个专业的表形状不一样**：核心课程表分别是 4 列 / 3 列（转置，一格多行）/ 跨页 2 列，
+   学分分配表一个 7 列一个 5 列。按专业写死了表在「第几页第几张」，比猜列号可靠。
+7. **备注里的 `F` 没有定义**。教学进程表有 `备注 F`，但全文没有说明 F 是什么，
+   语料里照原样保留，需要知识维护人员核对后补充。
 
 ## 30 条问答条目
 
@@ -305,3 +409,24 @@ $py = "C:\Users\zaaaaaaaaaas\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\
 - **题库扩到 300 条**：在 `build_eval_set.py` 的 `ROWS` 里继续追加即可，`check_eval_set.py` 会把条数上限当作硬校验；重点补多轮（现 20，应到 40）、边界（现 8，应到 40）、无答案（现 20，应到 40）。
 - **办事途径信息**：承办单位、窗口、电话、服务时段、官方入口链接，手册里没有，需对接学校官网/部门确认后补进知识条目。
 - **时效校验**：按文号（如 `杭电教[2013]98号`）检索是否已被新文件替代，替换后版本号加一、保留旧版本。
+
+### 培养方案专属的下一步
+
+- **口语问法的同义词表**：`handbook_qa.json` 那套 FAQ 只覆盖手册，培养方案没有。
+  默认走的 hybrid+rerank 不读 FAQ，所以不影响当前效果；但退到关键词路径时，
+  「几学分」「挂了」这类口语问法召回会差一截。补的时候要新建一份
+  `data/major_qa.json`（而不是塞进 `handbook_qa.json`——`check_kb.py` 只校验手册语料，
+  混在一起会校验失败），并把 `backend/app/deps.py` 的 `faq_map` 与
+  `handbook.py` 的 `suggestions` 一起接上，才能同时拿到示例问题。
+- **示例问题**：首页「同学们常问」现在只出 `handbook_qa.json` 里的问题，
+  且要求 `student-handbook` 可访问；培养方案的问题进不去。
+- **备注 `F` 的含义**：教学进程表的备注列有 `F`，培养方案全文没有定义，
+  需要教务处口径确认后补进语料或知识条目。
+- **再来新的年级**：现在是 2025 级一份。再进 2024/2026 级时，把每个年级做成一个
+  doc_index，并在 `article` 里带年级，否则同名课程/同名毕业要求会互相干扰
+  （现在的专业名就是为这个准备的）。
+- **进入手册浏览**：`/v1/handbook/*` 只读 `handbook_chunks.jsonl` + `handbook_docs.json`，
+  所以培养方案的条文不在「手册浏览」目录里——但**问答引用点进去能看到原文**
+  （`/v1/handbook/article` 按 chunk_id 取，不依赖那份 docs 清单）。
+  要在浏览里也出现，需要在 `handbook_docs.json` 补条目并给 `handbook.py` 的
+  `CATEGORIES` 加一条，同时改 `test_service.py` 的目录条数断言。

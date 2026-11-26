@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from kb import config, metrics  # noqa: E402
 from kb.hybrid import HybridRetriever, PipelinedRetriever  # noqa: E402
 from kb.lexical import BM25Retriever  # noqa: E402
-from kb.corpus import load_chunks  # noqa: E402
+from kb.corpus import load_all_chunks  # noqa: E402
 
 
 def pct(values, p):
@@ -57,10 +57,7 @@ def main():
     from embed_bench import build_query
     queries = [build_query(it) for it in items]
 
-    path = cfg['corpus']['chunks_path']
-    if not os.path.isabs(path):
-        path = os.path.join(cfg.root, path)
-    chunks = load_chunks(path)
+    chunks = load_all_chunks(cfg)
     by_id = {c.id: c for c in chunks}
 
     from kb.embedder import build_embedder

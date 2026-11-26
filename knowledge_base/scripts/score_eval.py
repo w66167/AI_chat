@@ -24,11 +24,8 @@ THRESHOLDS = {'top3': 0.90, 'noanswer': 0.95, 'clarify': 0.90}
 
 def baseline_predictions(cfg, items, threshold=12.0):
     """关键词基线的预测。它不生成答案，只能给出 Top-3 与是否拒答。"""
-    from kb.corpus import load_chunks
-    path = cfg['corpus']['chunks_path']
-    if not os.path.isabs(path):
-        path = os.path.join(cfg.root, path)
-    chunks = load_chunks(path)
+    from kb.corpus import load_all_chunks
+    chunks = load_all_chunks(cfg)
     r = BM25Retriever({c.id: c for c in chunks}, [(c.id, c.text) for c in chunks])
     preds = {}
     for it in items:

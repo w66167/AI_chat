@@ -8,7 +8,7 @@ import os
 from typing import Protocol
 
 from .index import Index, fingerprint
-from .corpus import load_chunks, build_units
+from .corpus import load_corpus
 
 
 class Retriever(Protocol):
@@ -52,7 +52,19 @@ def expected_fingerprint(cfg, alias, spec):
     return fingerprint(spec['model_id'], spec.get('dim'),
                        cfg['corpus']['version'], cfg['corpus']['max_chars'],
                        cfg['embedder'].get('normalize', True),
-                       cfg['corpus'].get('exclude_articles') or ())
+                       cfg['corpus'].get('exclude_articles') or (),
+                       corpus_key(cfg))
+
+
+def corpus_key(cfg):
+    """语料签名：文件清单 + 内容 sha1。
+
+    只看文件清单不够——同一份文件改了内容，指纹不变，build_index 就会跳过重建，
+    检索拿的还是旧索引。带上内容摘要后，改语料必然触发重建。
+    """
+    from .corpus import chunks_paths, corpus_digest
+    names = ','.join(os.path.basename(p) for p in chunks_paths(cfg))
+    return '%s#%s' % (names, corpus_digest(cfg))
 
 
 def load_retriever(cfg, alias=None):
@@ -68,15 +80,6 @@ def load_retriever(cfg, alias=None):
                            % (index.size, len(units)))
     embedder = build_embedder(cfg, alias)
     return VectorRetriever(index, embedder, chunks_by_id, name=alias)
-
-
-def load_corpus(cfg):
-    path = cfg['corpus']['chunks_path']
-    if not os.path.isabs(path):
-        path = os.path.join(cfg.root, path)
-    chunks = load_chunks(path)
-    units = build_units(chunks, cfg['corpus']['max_chars'], cfg['corpus']['min_chars'])
-    return chunks, units
 
 
 def build_index(cfg, alias=None, embedder=None):

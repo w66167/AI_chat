@@ -4,6 +4,7 @@
 两者分离的原因见 ARCHITECTURE.md：嵌入模型有长度上限，长条文必须拆开才能被
 检索到；但用户看到的引用必须仍是完整的一条（带文件、条号、页码）。
 """
+import hashlib
 import json
 import os
 import re
@@ -92,6 +93,46 @@ def load_chunks(path):
     return chunks
 
 
+def chunks_paths(cfg):
+    """本次检索要装载的全部语料文件。
+
+    知识库注册表里每个库各自声明 chunks_path（学生手册、培养方案是两个文件），
+    检索层只有一份索引，所以这里把它们按配置顺序拼成一份语料。
+    `chunks_paths` 缺省时退回单值 `chunks_path`，兼容旧的 config.json。
+    """
+    paths = cfg['corpus'].get('chunks_paths') or [cfg['corpus']['chunks_path']]
+    out = []
+    for path in paths:
+        out.append(path if os.path.isabs(path) else os.path.join(cfg.root, path))
+    return out
+
+
+def load_all_chunks(cfg):
+    """按 chunks_paths 顺序装载并拼接语料。顺序必须稳定，否则索引与语料会对不上。"""
+    chunks = []
+    for path in chunks_paths(cfg):
+        chunks.extend(load_chunks(path))
+    return chunks
+
+
+def corpus_digest(cfg):
+    """语料内容签名：各文件字节的 sha1。
+
+    指纹里必须带上它。否则「语料改了、但忘了改 corpus.version」时，build_index 会认为
+    指纹一致直接跳过，检索拿的还是旧索引——这是最难排查的一类故障（改了语料却没生效）。
+    文件不存在（内容待补的知识库）只记名字，不让健康检查因此报错。
+    """
+    h = hashlib.sha1()
+    for path in chunks_paths(cfg):
+        if not os.path.exists(path):
+            h.update(b'<missing>')
+            continue
+        with open(path, 'rb') as f:
+            for block in iter(lambda: f.read(1 << 20), b''):
+                h.update(block)
+    return h.hexdigest()[:16]
+
+
 def build_units(chunks, max_chars=500, min_chars=40, exclude_articles=('导语',)):
     """生成检索单元。单块不超长的，unit.id == chunk.id（不制造无谓的间接层）。
 
@@ -114,10 +155,9 @@ def build_units(chunks, max_chars=500, min_chars=40, exclude_articles=('导语',
 
 
 def load_corpus(cfg):
-    path = cfg['corpus']['chunks_path']
-    if not os.path.isabs(path):
-        path = os.path.join(cfg.root, path)
-    chunks = load_chunks(path)
-    units = build_units(chunks, cfg['corpus']['max_chars'], cfg['corpus']['min_chars'])
+    """返回 (引用单元 chunks, 检索单元 units)。"""
+    chunks = load_all_chunks(cfg)
+    units = build_units(chunks, cfg['corpus']['max_chars'], cfg['corpus']['min_chars'],
+                        tuple(cfg['corpus'].get('exclude_articles') or ('导语',)))
     return chunks, units
 

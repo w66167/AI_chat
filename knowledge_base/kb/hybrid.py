@@ -38,9 +38,7 @@ class PipelinedRetriever:
 
 def build_retrievers(cfg, which=('bm25', 'vector', 'hybrid', 'hybrid+rerank'), log=print):
     """按需装配检索器。只加载实际用到的模型，避免为了跑 BM25 也去加载 1.3 GB 权重。"""
-    import os
-
-    from .corpus import load_chunks
+    from .corpus import load_all_chunks
     from .embedder import build_embedder
     from .index import Index
     from .lexical import BM25Retriever
@@ -53,10 +51,7 @@ def build_retrievers(cfg, which=('bm25', 'vector', 'hybrid', 'hybrid+rerank'), l
     need_vector = any(w.startswith(('vector', 'hybrid')) for w in which)
     need_bm25 = any(w == 'bm25' or w.startswith('hybrid') for w in which)
 
-    path = cfg['corpus']['chunks_path']
-    if not os.path.isabs(path):
-        path = os.path.join(cfg.root, path)
-    chunks = load_chunks(path)
+    chunks = load_all_chunks(cfg)
     by_id = {c.id: c for c in chunks}
 
     out = {}

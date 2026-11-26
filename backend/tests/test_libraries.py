@@ -20,10 +20,10 @@ if BACKEND not in sys.path:
 
 from app import answer, libraries                      # noqa: E402
 from app.schemas import AskRequest                     # noqa: E402
-from kb.corpus import load_chunks                      # noqa: E402
+from kb import config as kb_config                     # noqa: E402
+from kb.corpus import load_all_chunks                  # noqa: E402
 
 KB_DIR = os.path.join(ROOT, 'knowledge_base')
-CHUNKS_PATH = os.path.join(KB_DIR, 'data', 'handbook_chunks.jsonl')
 MINI_LIBRARIES = os.path.join(ROOT, 'campus-assistant', 'miniprogram', 'data', 'libraries.js')
 MINI_APP_JSON = os.path.join(ROOT, 'campus-assistant', 'miniprogram', 'app.json')
 MINI_STORE = os.path.join(ROOT, 'campus-assistant', 'miniprogram', 'utils', 'store.js')
@@ -50,10 +50,12 @@ def ask(question, identity, retriever):
 
 DORM = 'hb-510'      # 《学生住宿管理规定》第二十二条，属于学生手册（校内规章）
 LAW = 'hb-002'       # 《普通高等学校学生管理规定》第一条，属于国家教育法规
+PLAN = 'hb-1087'     # 计算机科学与技术专业培养方案里的「课程：数据结构」，属于培养方案
 
 
 def load():
-    return load_chunks(CHUNKS_PATH)
+    """按 config.json 的 corpus.chunks_paths 装载全部语料，和学生手册 + 培养方案两份文件对齐。"""
+    return load_all_chunks(kb_config.load(KB_DIR))
 
 
 # ---------------------------------------------------------------- 注册表
@@ -104,13 +106,15 @@ def test_user_app_has_no_admin_roles():
 
 def test_identity_routing():
     assert [i['id'] for i in libraries.for_identity('guest')] == ['public-guide', 'visitor-guide']
-    assert [i['id'] for i in libraries.for_identity('student')] == ['public-guide', 'student-handbook']
+    assert [i['id'] for i in libraries.for_identity('student')] == \
+        ['public-guide', 'student-handbook', 'computer-major-plans']
     assert [i['id'] for i in libraries.for_identity('teacher')] == \
-        ['public-guide', 'student-handbook', 'staff-handbook']
+        ['public-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']
     assert [i['id'] for i in libraries.for_identity('staff')] == \
-        ['public-guide', 'student-handbook', 'staff-handbook']
-    # 国家教育法规与学生手册共用一份语料、都已接入检索；教职工手册内容待补
-    assert [i['id'] for i in libraries.searchable_for('student')] == ['public-guide', 'student-handbook']
+        ['public-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']
+    # 国家教育法规、学生手册、计算机学院培养方案都已接入检索；教职工手册内容待补
+    assert [i['id'] for i in libraries.searchable_for('student')] == \
+        ['public-guide', 'student-handbook', 'computer-major-plans']
     assert [i['id'] for i in libraries.searchable_for('guest')] == ['public-guide']
     assert [i['id'] for i in libraries.pending_for('teacher')] == ['staff-handbook']
     # 游客参观指南只给游客，维护状态供后台诊断，不追加到用户回答。
@@ -122,17 +126,20 @@ def test_identity_routing():
 def test_chunk_owner():
     """知识块要能反查出所属知识库，否则按身份过滤无从谈起。"""
     chunks = load()
-    # 两个知识库共用 handbook_chunks.jsonl，按 doc_index 划分：前三份文件是国家法规
+    # 国家教育法规与学生手册共用 handbook_chunks.jsonl，按 doc_index 划分：前三份文件是国家法规
     assert libraries.kb_of_chunk(chunks[0].id) == 'public-guide'
     assert libraries.kb_of_chunk(LAW) == 'public-guide'
     assert libraries.kb_of_chunk(DORM) == 'student-handbook'
+    # 培养方案是独立的语料文件，整份都归 computer-major-plans
+    assert libraries.kb_of_chunk(PLAN) == 'computer-major-plans'
     assert libraries.kb_of_chunk('hb-not-exist') is None
     owner = libraries.chunk_owner_map()
     assert len(owner) == len(chunks), '每个条文块都要归属到某个知识库'
     counts = {}
     for kb_id in owner.values():
         counts[kb_id] = counts.get(kb_id, 0) + 1
-    assert counts == {'public-guide': 119, 'student-handbook': 467}, counts
+    assert counts == {'public-guide': 119, 'student-handbook': 467,
+                      'computer-major-plans': 433}, counts
 
 
 def test_filter_hits():
@@ -177,8 +184,9 @@ def test_guest_is_refused_when_only_restricted_chunks_match():
 def test_student_answer_carries_library():
     resp = ask('宿舍几点熄灯', 'student', FakeRetriever(load(), ids=[DORM, LAW]))
     assert resp['behavior'] in ('answer', 'answer_with_caveat')
-    # 学生同时检索国家教育法规与学生手册；每条引用各自标明出自哪个库
-    assert [kb['id'] for kb in resp['knowledge_bases']] == ['public-guide', 'student-handbook']
+    # 学生同时检索国家教育法规、学生手册与计算机学院培养方案；每条引用各自标明出自哪个库
+    assert [kb['id'] for kb in resp['knowledge_bases']] == \
+        ['public-guide', 'student-handbook', 'computer-major-plans']
     assert [c['kb']['id'] for c in resp['citations']] == ['student-handbook', 'public-guide']
     assert resp['citations'], '正常作答必须带引用'
     citation = resp['citations'][0]
@@ -198,7 +206,8 @@ def test_teacher_pending_library_stays_in_diagnostics():
         resp = ask('宿舍几点熄灯', 'teacher', FakeRetriever(chunks, ids=[DORM], score=score))
         assert resp['behavior'] == behavior
         assert resp['kb_pending'] == ['教职工手册']
-        assert [kb['id'] for kb in resp['knowledge_bases']] == ['public-guide', 'student-handbook']
+        assert [kb['id'] for kb in resp['knowledge_bases']] == \
+            ['public-guide', 'student-handbook', 'computer-major-plans']
         assert '教职工手册' not in resp['answer']
         assert not any(term in resp['answer'] for term in ('待补', '尚未接入', '索引'))
         assert [c['chunk_id'] for c in resp['citations']] == ([DORM] if behavior == 'answer' else [])
@@ -215,6 +224,20 @@ def test_teacher_pending_library_stays_in_diagnostics():
         assert not any(term in resp['answer'] for term in ('待补', '接入', '索引', '本机', '教职工手册'))
     finally:
         libraries.searchable_for = original
+
+
+def test_major_plan_goes_to_in_school_identities_only():
+    """计算机学院培养方案面向在校身份：学生能引用它，游客拿不到（也不透露它存在）。"""
+    resp = ask('数据结构是几学分', 'student', FakeRetriever(load(), ids=[PLAN]))
+    assert [c['chunk_id'] for c in resp['citations']] == [PLAN]
+    assert resp['citations'][0]['kb']['id'] == 'computer-major-plans'
+    assert resp['citations'][0]['kb']['name'] == '计算机学院培养方案'
+    assert resp['citations'][0]['source']
+
+    guest = ask('数据结构是几学分', 'guest', FakeRetriever(load(), ids=[PLAN]))
+    assert guest['behavior'] == 'refuse_noanswer'
+    assert guest['citations'] == []
+    assert '培养方案' not in guest['answer']
 
 
 def test_scope_filter_runs_before_topk():

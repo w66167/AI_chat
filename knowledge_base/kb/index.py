@@ -12,11 +12,16 @@ from dataclasses import dataclass
 import numpy as np
 
 
-def fingerprint(model_id, dim, corpus_version, max_chars, normalize, exclude_articles=()):
-    """指纹必须覆盖所有影响向量的输入，否则改配置后旧索引会被误判为有效。"""
+def fingerprint(model_id, dim, corpus_version, max_chars, normalize, exclude_articles=(),
+                corpus_key=''):
+    """指纹必须覆盖所有影响向量的输入，否则改配置后旧索引会被误判为有效。
+
+    corpus_key 是语料签名（文件清单 + 内容摘要）：换了语料文件、或同一份文件内容变了，
+    而 corpus_version 没变时，指纹也必须跟着变，否则会拿旧索引检索新语料。
+    """
     raw = '|'.join([str(model_id), str(dim), str(corpus_version),
                     str(max_chars), str(int(normalize)),
-                    ','.join(sorted(exclude_articles))])
+                    ','.join(sorted(exclude_articles)), str(corpus_key)])
     return hashlib.sha1(raw.encode('utf-8')).hexdigest()[:16]
 
 
