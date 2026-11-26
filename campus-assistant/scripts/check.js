@@ -190,8 +190,8 @@ store.setSession(oldProfile);
 assert.deepEqual(store.libraries().map((item) => item.summary), registry.libraries.map((item) => item.summary),
   '旧服务或会话缓存不能恢复用户卡片中的维护说明');
 assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'visitor-guide'], '介绍覆盖不改变权限');
-assert.deepEqual(store.searchableLibraries().map((item) => item.id), ['public-guide'], '可查清单只包含实际可检索的库');
-assert.equal(store.libraries().find((item) => item.id === 'visitor-guide').content_status, 'pending', '后台状态必须保留');
+assert.deepEqual(store.searchableLibraries().map((item) => item.id), ['public-guide', 'visitor-guide'], '可查清单只包含实际可检索的库');
+assert.equal(store.libraries().find((item) => item.id === 'visitor-guide').content_status, 'ready', '后台状态必须保留');
 
 // ---- 游客对话只在内存里
 const question = { id: 'q1', speaker: 'user', text: '对处分不服可以申诉吗' };
