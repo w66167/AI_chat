@@ -1,32 +1,43 @@
-<view class="page login-page">
-  <view class="welcome">
-    <view class="brand-mark">知</view>
-    <view class="page-title">欢迎使用校园知答</view>
-    <view class="page-sub">查阅校园制度，找到有出处的回答。</view>
+<view class="login">
+  <view class="login-hero">
+    <view class="login-school">杭州电子科技大学</view>
+    <view class="login-title">校园知答</view>
+    <view class="login-sub">选择本次使用的身份，问答范围与提问记录会按身份区分。</view>
   </view>
 
-  <view class="login-form">
-    <view class="section-head"><text class="section-title">选择登录身份</text></view>
-    <view class="role-list">
-      <button class="role-option {{selectedRole === item.identityType ? 'role-selected' : ''}}" wx:for="{{roles}}" wx:key="id" data-identity="{{item.identityType}}" disabled="{{busy || resuming}}" bindtap="chooseRole">
-        <view class="role-avatar">{{item.avatar}}</view>
-        <view class="role-main">
-          <view class="role-name">{{item.name}}</view>
-          <view class="role-desc">{{item.description}}</view>
-        </view>
-        <view class="role-radio"><view class="role-radio-dot" wx:if="{{selectedRole === item.identityType}}"></view></view>
-      </button>
+  <view class="login-body">
+    <view class="notice" wx:if="{{error}}">{{error}}</view>
+
+    <view class="section">
+      <view class="section-head"><text class="section-title">选择身份</text></view>
+      <view class="panel">
+        <button class="row role-row {{item.identityType === selectedRole ? 'role-active' : ''}}"
+          wx:for="{{roles}}" wx:key="identityType" data-identity="{{item.identityType}}"
+          bindtap="chooseRole" disabled="{{busy || resuming}}">
+          <view class="role-avatar">{{item.avatar}}</view>
+          <view class="row-main">
+            <view class="role-head">
+              <text class="row-title">{{item.name}}</text>
+              <text class="role-state" wx:if="{{item.identityType === selectedRole}}">已选择</text>
+            </view>
+            <view class="row-desc">{{item.description}}</view>
+          </view>
+        </button>
+      </view>
     </view>
 
-    <view class="teacher-code panel" wx:if="{{selectedRole === 'teacher' && !resuming}}">
-      <view class="code-label">教师 / 行政人员口令</view>
-      <view class="code-help">管理员设置了身份口令时，请输入获取的口令；未设置时可直接登录。</view>
-      <input class="code-input" value="{{code}}" placeholder="输入身份口令（如需）" password="{{true}}" maxlength="128" disabled="{{busy}}" confirm-type="done" bindinput="codeChange" bindconfirm="submit"/>
+    <view class="section" wx:if="{{selectedRole === 'teacher'}}">
+      <view class="section-head"><text class="section-title">教师口令</text></view>
+      <view class="code-box">
+        <input class="code-input" value="{{code}}" password="{{true}}" placeholder="如需口令，请在此输入"
+          placeholder-class="code-placeholder" maxlength="64" disabled="{{busy || resuming}}" bindinput="codeChange"/>
+      </view>
+      <view class="code-hint">后端未配置教师口令时，可直接登录。</view>
     </view>
 
-    <view class="login-error notice" wx:if="{{error}}">{{error}}</view>
-    <button class="btn btn-primary login-submit" loading="{{busy}}" disabled="{{busy}}" bindtap="submit">{{busy ? '正在登录' : resuming ? '重试登录' : selectedRole === 'guest' ? '以游客身份进入' : '登录并进入'}}</button>
-    <button class="btn btn-plain" wx:if="{{resuming && !busy && error}}" bindtap="resetLogin">退出并重新选择</button>
-    <view class="login-note">登录身份决定可查阅的知识库范围。如需使用其他身份，请先退出登录。</view>
+    <button class="btn btn-primary login-submit" bindtap="submit" disabled="{{busy || resuming}}">
+      {{resuming ? '正在核对登录状态…' : (busy ? '正在登录…' : '登录')}}
+    </button>
+    <view class="login-note">开发模式下，服务端按设备发放本地账号；身份由服务端按令牌认定。</view>
   </view>
 </view>
