@@ -1,8 +1,8 @@
 {
  "source": "学生手册.pdf",
  "pages": 206,
- "chunks": 586,
- "chars": 75150,
+ "chunks": 595,
+ "chars": 75862,
  "docs": [
   {
    "index": 1,
@@ -283,6 +283,16 @@
    "chars": 3369,
    "chapters": 7,
    "articles": 39
+  },
+  {
+   "index": 29,
+   "name": "访客系统使用说明",
+   "page_start": 1,
+   "page_end": 7,
+   "chunks": 9,
+   "chars": 712,
+   "chapters": 1,
+   "articles": 9
   }
  ]
 }

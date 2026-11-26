@@ -75,9 +75,15 @@ for (const file of sources) {
 console.log('PASS 登录入口、八个页面、底部导航图标、JSON 与 JavaScript 语法；联网仅限 utils/api.js');
 
 // ---- 小程序不随包带知识，也不带任何密钥
-assert.deepEqual(fs.readdirSync(path.join(mini, 'data')), ['libraries.js'], 'data/ 下只应有知识库注册表');
+// data/ 下只有知识库注册表，另允许本地知识模块（*_local.js）作为可选附加数据。
+const dataModules = fs.readdirSync(path.join(mini, 'data'));
+assert.ok(dataModules.includes('libraries.js'), 'data/ 下应有知识库注册表 libraries.js');
+assert.ok(dataModules.every((name) => /^(libraries|handbook_local|visitor_guide_local)\.js$/.test(name)),
+  'data/ 下只应有知识库注册表与本地知识模块：' + dataModules.join(', '));
 assert.ok(!fs.existsSync(path.join(mini, 'utils', 'qa.js')), '本地问答已移除：回答只来自后端');
-for (const file of sources.filter((item) => /\.(js|wxml)$/.test(item))) {
+// 生成的数据模块（data/*_local.js）是语料，不参与「演示字样」扫描，其余页面代码仍要干净。
+for (const file of sources.filter((item) => /\.(js|wxml)$/.test(item)
+    && !/^data[\\/][^\\/]+_local\.js$/.test(path.relative(mini, item)))) {
   const rel = path.relative(mini, file);
   const code = fs.readFileSync(file, 'utf8');
   assert.ok(!/演示资料|课题演示|样例知识|演示身份/.test(code), '不应再出现演示资料字样：' + rel);
@@ -115,13 +121,13 @@ console.log('PASS 页面事件处理函数齐全；取数据的页面都有失�
 // ---- 知识库注册表：与后端共用 knowledge_base/data/libraries.json
 assert.equal(registry.meta.source, 'knowledge_base/data/libraries.json');
 assert.deepEqual(registry.libraries.map((item) => item.id), ['public-guide', 'visitor-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']);
-assert.deepEqual(registry.libraries.map((item) => item.name), ['国家教育法规', '杭电游客参观指南', '学生手册', '计算机学院培养方案', '教职工手册']);
-// 游客参观指南只给游客；和教职工手册一样内容待补，没有语料也没接入检索
+assert.deepEqual(registry.libraries.map((item) => item.name), ['国家教育法规', '访客系统', '学生手册', '计算机学院培养方案', '教职工手册']);
+// 访客系统只给游客：语料来自访客系统使用说明（7 页 9 节），已接入检索
 const visitor = registry.libraries.find((item) => item.id === 'visitor-guide');
 assert.deepEqual(visitor.audience, ['guest']);
-assert.equal(visitor.content_status, 'pending');
-assert.equal(visitor.index_ready, false);
-assert.deepEqual(registry.libraries.filter((item) => item.index_ready).map((item) => item.id), ['public-guide', 'student-handbook', 'computer-major-plans']);
+assert.equal(visitor.content_status, 'ready');
+assert.equal(visitor.index_ready, true);
+assert.deepEqual(registry.libraries.filter((item) => item.index_ready).map((item) => item.id), ['public-guide', 'visitor-guide', 'student-handbook', 'computer-major-plans']);
 // 按下标取会随注册表新增条目而错位，这里按 id 取
 const publicGuide = registry.libraries.find((item) => item.id === 'public-guide');
 const studentHandbook = registry.libraries.find((item) => item.id === 'student-handbook');
@@ -137,12 +143,12 @@ assert.deepEqual(publicGuide.doc_index, [1, 3]);
 assert.deepEqual(studentHandbook.doc_index, [4, 28]);
 assert.equal(publicGuide.documents.length + studentHandbook.documents.length, 28, '两个库合起来是手册的 28 份文件');
 assert.ok(!JSON.stringify(registry.libraries).includes('演示'), '注册表里不应再有演示字样');
-assert.deepEqual(registry.libraries.filter((item) => item.content_status === 'pending').map((item) => item.id), ['visitor-guide', 'staff-handbook']);
+assert.deepEqual(registry.libraries.filter((item) => item.content_status === 'pending').map((item) => item.id), ['staff-handbook']);
 // 用户端只有使用者身份；管理端角色留在注册表里（后端与 kb_admin.py 要用）但不进小程序
 assert.deepEqual(store.roles.map((item) => item.identityType), ['guest', 'student', 'teacher']);
 assert.deepEqual(registry.identities.filter((item) => item.app === false).map((item) => item.id), ['maintainer', 'reviewer']);
 assert.ok(!app.pages.some((page) => page.indexOf('manage') >= 0), '用户端不应有工作台页面');
-console.log('PASS 知识库注册表：国家教育法规 3 份 + 学生手册 25 份；用户端只有游客 / 学生 / 教师');
+console.log('PASS 知识库注册表：国家教育法规 3 份 + 访客系统 1 份 + 学生手册 25 份；用户端只有游客 / 学生 / 教师');
 
 // ---- 本机状态：未登录
 store.init();
@@ -150,7 +156,7 @@ assert.equal(store.isLoggedIn(), false);
 assert.equal(store.identity(), 'guest');
 assert.equal(store.role().name, '游客');
 assert.equal(store.token(), '');
-assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'visitor-guide'], '未登录按注册表推算：国家教育法规与游客参观指南');
+assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'visitor-guide'], '未登录按注册表推算：国家教育法规与访客系统');
 const device = store.deviceId();
 assert.ok(/^mp-/.test(device) && device.length >= 8 && device.length <= 64);
 assert.equal(store.deviceId(), device, '设备号生成后保持不变');

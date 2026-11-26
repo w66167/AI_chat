@@ -185,14 +185,14 @@ async function run() {
   assert.equal(home.data.isGuest, true);
   assert.equal(home.data.libraryNames, store.searchableLibraries().map((item) => item.name).join('、'));
   assert.ok(home.data.libraryNames.includes('国家教育法规'));
-  assert.ok(!home.data.libraryNames.includes('杭电游客参观指南'), '介绍中的库不能冒充已可查询的库');
-  assert.deepEqual(home.data.categories, [{ name: '国家法规', count: 3 }]);
+  assert.ok(home.data.libraryNames.includes('访客系统'), '游客的访客系统知识库也应正确展示');
+  assert.deepEqual(home.data.categories, [{ name: '国家法规', count: 3 }, { name: '访客服务', count: 1 }]);
   assert.equal(home.data.hidden, 25);
   assert.ok(home.data.questions.length >= 3);
   const guestQuestions = home.data.questions.slice();
   assert.equal(home.data.suggestionsTitle, '游客常问');
   assert.ok(home.data.questionPlaceholder.includes(guestQuestions[0]));
-  console.log('PASS 首页（游客）：可查国家教育法规 3 份，另有 25 份校内规章提示绑定身份');
+  console.log('PASS 首页（游客）：可查国家教育法规 3 份与访客系统 1 份，另有 25 份校内规章提示绑定身份');
 
   // 3. 游客问校内规章 → 没有依据；问国家法规 → 作答并带出处
   const chat = mount('chat');
