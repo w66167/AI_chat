@@ -14,7 +14,7 @@
 import math
 import re
 
-from . import deps, libraries, llm, session
+from . import deps, libraries, llm, qa, session
 
 # 越界请求：代办理、查个人数据、投诉转办、催办（FR-20 / FR-03）
 BOUNDARY_RULES = [
@@ -35,11 +35,13 @@ VAGUE_RE = re.compile(r'^(怎么办|怎么回事|啥|什么|怎么|如何|能办
                       r'你好|在吗|有人吗|问一下|请问)[\?？。！!]*$')
 
 # 时效/版本类问题：作答必须带「以现行文件为准」的提示（评测集 conflict 三题）
-CAVEAT_RE = re.compile(r'(现在还是|现在是否|仍然|还有效|有效吗|2017|版手册|手册写|手册说|'
+CAVEAT_RE = re.compile(r'(现在还是|现在是否|仍然|还有效|有效吗|2017|2025级|版手册|手册写|手册说|'
+                       r'培养方案.{0,8}(改|调整|变|换)|'
                        r'不一致|以哪个为准|听谁的|冲突|过期|还适用)')
-CAVEAT_TEXT = ('\n\n注意：以上是《学生手册》（2017 年 9 月版）的表述。手册前言写明'
-               '「本手册内容与学校文件不符的，以学校文件为准」，若学校已发布或修订相关文件，'
-               '请以现行文件为准。')
+
+# 提示语按「引用实际来自哪个知识库」取（注册表里的 caveat 字段）：
+# 手册是 2017 年版、培养方案是 2025 级，一律套学生手册的说法等于把源头写错。
+CAVEAT_FALLBACK = '以上内容以学校现行文件为准。'
 
 BOUNDARY_MESSAGES = {
     'offline_required': '这里只提供制度和流程说明，不代为受理、不派发工单、不承诺办理结果。'
@@ -52,22 +54,10 @@ BOUNDARY_MESSAGES = {
 
 CHANNEL_NOTE = '手册未收录具体办理窗口与电话，请以学校官网/所属部门公布的信息为准。'
 
-_QA_CACHE = {'entries': None}
-
 
 def _qa_entries():
-    """已审核的问答条目（30 条）——用作「推荐问法」的来源，比拼条款名更像人话。"""
-    if _QA_CACHE['entries'] is None:
-        import json
-        import os
-        from .config import KB_DIR
-        path = os.path.join(KB_DIR, 'data', 'handbook_qa.json')
-        try:
-            with open(path, encoding='utf-8') as f:
-                _QA_CACHE['entries'] = json.load(f)['entries']
-        except (OSError, KeyError, ValueError):
-            _QA_CACHE['entries'] = []
-    return _QA_CACHE['entries']
+    """问答条目（手册 + 培养方案）——用作「推荐问法」的来源，比拼条款名更像人话。"""
+    return qa.entries()
 
 
 def _suggestions(question, n=3):
@@ -298,7 +288,7 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
         mode, model = 'excerpt', ''
     behavior = 'answer'
     if CAVEAT_RE.search(question):     # 时效类问题追加「以现行文件为准」
-        answer += CAVEAT_TEXT
+        answer += '\n\n注意：' + '\n'.join(_caveats(citations) or [CAVEAT_FALLBACK])
         behavior = 'answer_with_caveat'
     # 维护状态仅保留在 kb_pending；用户通过真实引用核对本次回答的依据。
     return _resp(base,
@@ -311,6 +301,25 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
 
 def _title(chunk):
     return '%s%s' % (chunk.article or '', '（第%d页）' % chunk.page_start)
+
+
+def _caveats(citations):
+    """按引用实际来自哪个知识库取时效提示（去重、保持引用顺序）。
+
+    回答可能同时引手册与培养方案：把两条提示都写上，而不是只写手册那一条。
+    知识库没配 caveat 时返回空列表，由调用方退回通用提示。
+    """
+    notes, seen = [], set()
+    for citation in citations or []:
+        kb_id = ((citation or {}).get('kb') or {}).get('id')
+        if not kb_id or kb_id in seen:
+            continue
+        item = libraries.library(kb_id)
+        text = (item or {}).get('caveat')
+        if text:
+            seen.add(kb_id)
+            notes.append(text)
+    return notes
 
 
 def _refuse(question, session_id, base, searchable, pending, confidence=0.0):

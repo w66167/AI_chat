@@ -67,6 +67,13 @@ def faq_map(entries, chunks):
     """
     out = {}
     for e in entries or []:
+        text = ' '.join([e.get('title', '')] + list(e.get('aliases') or []))
+        # 条目直接声明了 chunk_id 就认它（培养方案的语料没有「条号」，按章节+页码反查容易错位）；
+        # 只声明 handbook_ref 的老条目仍按文件+条号+页码反查。
+        pinned = e.get('chunk_id')
+        if pinned:
+            out[pinned] = (out.get(pinned, '') + ' ' + text).strip()
+            continue
         ref = e.get('handbook_ref') or {}
         for c in chunks:
             if c.doc != ref.get('doc'):
@@ -75,7 +82,6 @@ def faq_map(entries, chunks):
                 continue
             if not (c.page_start <= (ref.get('page') or 0) <= c.page_end):
                 continue
-            text = ' '.join([e.get('title', '')] + list(e.get('aliases') or []))
             out[c.id] = (out.get(c.id, '') + ' ' + text).strip()
             break
     return out

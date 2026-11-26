@@ -380,8 +380,8 @@ def test_search_respects_identity():
 def test_suggestions_by_identity():
     guest, student, teacher = [handbook.suggestions(identity) for identity in ('guest', 'student', 'teacher')]
     assert LAW_APPEAL in guest['questions'] and guest['groups'] == []
-    assert len(student['questions']) == 8 and len(student['groups']) == 7
-    assert sum(len(g['questions']) for g in student['groups']) == 30
+    assert len(student['questions']) == 8 and len(student['groups']) == 8
+    assert sum(len(g['questions']) for g in student['groups']) == 40
     assert len(teacher['questions']) == 8
     assert {g['category'] for g in teacher['groups']} == {'学籍管理', '成绩与考试', '纪律与申诉'}
     assert not set(teacher['questions'][:5]) & set(student['questions'][:5]), '教师和学生首页不应展示同一组常问'
@@ -392,6 +392,28 @@ def test_suggestions_by_identity():
         assert payload['placeholder'] == '例如：' + payload['questions'][0]
         assert handbook.suggestions(identity, limit=2)['questions'] == payload['questions'][:2]
         assert len(set(payload['questions'])) == len(payload['questions'])
+
+
+def test_major_plan_questions_are_suggested():
+    """新增了知识库，常问也要跟着覆盖：学生首页得有一条培养方案的问题。"""
+    student = handbook.suggestions('student')
+    major = [q for group in student['groups'] if group['category'] == '培养方案与课程'
+             for q in group['questions']]
+    assert len(major) == 10, major
+    assert any(question in student['questions'] for question in major), '首页常问要覆盖培养方案'
+    # 追问建议同样来自合并后的条目，不能只有手册的问法
+    assert any('数据结构' in s for s in ask('数据结构几学分')['suggestions'])
+
+
+def test_caveat_follows_the_cited_library():
+    """时效提示要说清楚「以上是哪一份文件」：培养方案不能套 2017 年手册的说法。"""
+    major = ask('2025级培养方案的学制现在还是四年吗？')
+    assert major['behavior'] == 'answer_with_caveat'
+    first_note = major['answer'].split('注意：')[1]
+    assert first_note.startswith('以上是 2025 级培养方案的表述'), first_note[:40]
+    hand = ask('宿舍几点熄灯现在还是这样吗？')
+    assert hand['behavior'] == 'answer_with_caveat'
+    assert '2017 年 9 月版' in hand['answer'].split('注意：')[1]
 
 
 def test_suggested_questions_have_answers_in_allowed_libraries():

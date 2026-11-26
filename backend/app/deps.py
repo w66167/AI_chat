@@ -30,17 +30,15 @@ def _build_vector(cfg):
 
 
 def _build_lexical(cfg):
-    import json
-    import os
-
     from kb.corpus import load_all_chunks
     from kb.lexical import FieldedBM25Retriever, faq_map
+
+    from . import qa as qa_store
+
     chunks = load_all_chunks(cfg.kb)
-    try:
-        with open(os.path.join(cfg.kb.root, 'data', 'handbook_qa.json'), encoding='utf-8') as f:
-            entries = json.load(f)['entries']
-    except (OSError, ValueError, KeyError):
-        entries = []
+    # 问答条目的标题与别名是「人会怎么问」，挂到各自对应的条文上等于一份同义词表。
+    # 手册与培养方案的条目都要进来，否则新库只有正文命中、口语问法搜不到。
+    entries = qa_store.entries()
     # config.json 里带下划线的是说明文字（_note），不能当构造参数传进去
     lexical = {k: v for k, v in (cfg.kb['retrieval'].get('lexical') or {}).items()
                if not k.startswith('_')}

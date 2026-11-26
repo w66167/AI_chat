@@ -11,7 +11,7 @@ import json
 import os
 import re
 
-from . import libraries
+from . import libraries, qa
 from .config import KB_DIR
 
 # 手册 28 份文件的分类（按 handbook_docs.json 的 index）。手册目录本身没有分类，
@@ -58,13 +58,8 @@ def _load():
 
 
 def _qa_entries():
-    if _state['qa'] is None:
-        try:
-            with open(os.path.join(KB_DIR, 'data', 'handbook_qa.json'), encoding='utf-8') as f:
-                _state['qa'] = json.load(f)
-        except (OSError, ValueError):
-            _state['qa'] = {'entries': [], 'categories': []}
-    return _state['qa']
+    """手册与培养方案的问答条目（合并后的单份清单，见 qa.py）。"""
+    return qa.registry()
 
 
 def category_of(doc_index):
