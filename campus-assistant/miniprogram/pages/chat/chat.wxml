@@ -23,10 +23,10 @@
 
           <view class="sources" wx:if="{{message.citations.length}}">
             <view class="sources-label">{{message.mode === 'generated' ? '依据以下条文整理' : '条文原文出自'}}</view>
-            <button class="slip" wx:for="{{message.citations}}" wx:key="chunkId" wx:for-item="cite" data-id="{{cite.chunkId}}" bindtap="openArticle">
+            <view class="slip" wx:for="{{message.citations}}" wx:key="chunkId" wx:for-item="cite" data-id="{{cite.chunkId}}" hover-class="slip-hover" bindtap="openArticle">
               <view class="slip-main"><view class="slip-article">{{cite.article || '正文'}}</view><view class="slip-doc">《{{cite.doc}}》</view></view>
               <view class="slip-page" wx:if="{{cite.page}}">第 {{cite.page}} 页</view>
-            </button>
+            </view>
           </view>
 
           <view class="answer-note" wx:if="{{message.note}}">{{message.note}}</view>
@@ -63,7 +63,7 @@
   <view class="composer">
     <view class="composer-row">
       <input class="composer-input" value="{{input}}" placeholder="问一条规定…" maxlength="300" confirm-type="send" bindinput="inputChange" bindconfirm="send" adjust-position="{{true}}"/>
-      <button class="composer-send" disabled="{{busy || !input}}" bindtap="send">发送</button>
+      <view class="composer-send {{busy || !input ? 'is-disabled' : ''}}" hover-class="{{busy || !input ? 'none' : 'composer-send-hover'}}" bindtap="send">发送</view>
     </view>
     <view class="composer-hint">不查个人成绩、不代办业务；请勿输入密码或证件号。</view>
   </view>

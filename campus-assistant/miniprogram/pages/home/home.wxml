@@ -26,10 +26,10 @@
     <view class="section">
       <view class="section-head"><text class="section-title">{{suggestionsTitle}}</text></view>
       <view class="panel">
-        <button class="row" wx:for="{{questions}}" wx:key="*this" data-question="{{item}}" bindtap="ask">
+        <view class="row" wx:for="{{questions}}" wx:key="*this" data-question="{{item}}" hover-class="row-hover" bindtap="ask">
           <view class="row-main"><view class="row-title">{{item}}</view></view>
           <view class="chevron"></view>
-        </button>
+        </view>
       </view>
     </view>
 

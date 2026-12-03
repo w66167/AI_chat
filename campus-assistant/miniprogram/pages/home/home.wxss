@@ -11,6 +11,8 @@
 .home-body { padding-top: 28rpx; }
 .home-body .notice + .section { margin-top: 36rpx; }
 .home-body .section:first-child { margin-top: 8rpx; }
+.home-body .row-title { text-align: left; }
+.home-body .row-hover { background: var(--paper); }
 
 .category-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16rpx; }
 .category { background: var(--card); border-radius: 18rpx; padding: 26rpx 28rpx; }
