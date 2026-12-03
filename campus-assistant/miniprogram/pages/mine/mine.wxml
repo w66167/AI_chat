@@ -30,17 +30,17 @@
 
   <view class="section">
     <view class="panel">
-      <button class="row" bindtap="openHistory">
+      <view class="row" hover-class="row-hover" bindtap="openHistory">
         <view class="row-main"><view class="row-title">提问记录</view><view class="row-desc">{{isGuest ? '游客身份不保存提问记录' : '保存在服务端，换手机也能看'}}</view></view>
         <view class="chevron"></view>
-      </button>
-      <button class="row" bindtap="about">
+      </view>
+      <view class="row" hover-class="row-hover" bindtap="about">
         <view class="row-main"><view class="row-title">关于校园知答</view></view>
         <view class="chevron"></view>
-      </button>
-      <button class="row" bindtap="signOut">
+      </view>
+      <view class="row" hover-class="row-hover" bindtap="signOut">
         <view class="row-main"><view class="row-title sign-out">退出登录</view></view>
-      </button>
+      </view>
     </view>
   </view>
 </view>

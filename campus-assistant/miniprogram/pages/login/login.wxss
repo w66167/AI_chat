@@ -9,6 +9,8 @@
 .role-row { position: relative; padding: 26rpx 28rpx; }
 .role-row:last-child { border-bottom: 0; }
 .role-row.role-active { background: var(--green-soft); }
+.role-hover { background: var(--paper); }
+.role-row.is-disabled { opacity: .45; }
 .role-avatar { width: 76rpx; height: 76rpx; line-height: 76rpx; text-align: center; border-radius: 50%; flex-shrink: 0; background: #edf1ee; color: var(--ink-2); font-family: var(--serif); font-size: 32rpx; font-weight: 700; }
 .role-active .role-avatar { background: var(--green); color: #fff; }
 .role-head { display: flex; align-items: center; gap: 14rpx; flex-wrap: wrap; }
@@ -21,4 +23,6 @@
 .code-hint { color: var(--ink-3); font-size: 22rpx; margin-top: 12rpx; }
 
 .login-submit { width: 100%; margin-top: 52rpx; }
+.login-submit.is-disabled { opacity: .45; }
+.btn-hover { opacity: .9; }
 .login-note { color: var(--ink-3); font-size: 22rpx; line-height: 1.7; text-align: center; margin-top: 24rpx; }

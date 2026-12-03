@@ -4,12 +4,15 @@
 .ask-box { display: flex; align-items: center; background: #fff; border-radius: 18rpx; padding: 10rpx 10rpx 10rpx 28rpx; }
 .ask-input { flex: 1; height: 80rpx; font-size: 29rpx; color: var(--ink); }
 .ask-placeholder { color: var(--ink-3); }
-.ask-send { background: var(--green); color: #fff; padding: 16rpx 34rpx; border-radius: 12rpx; font-size: 27rpx; font-weight: 600; }
+.ask-send { flex: none; width: 132rpx; height: 80rpx; line-height: 80rpx; border-radius: 12rpx; background: var(--green); color: #fff; font-size: 27rpx; font-weight: 600; text-align: center; }
+.ask-send-hover { opacity: .85; }
 .ask-foot { font-size: 22rpx; color: #b9d6cc; margin-top: 22rpx; }
 
 .home-body { padding-top: 28rpx; }
 .home-body .notice + .section { margin-top: 36rpx; }
 .home-body .section:first-child { margin-top: 8rpx; }
+.home-body .row-title { text-align: left; }
+.home-body .row-hover { background: var(--paper); }
 
 .category-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16rpx; }
 .category { background: var(--card); border-radius: 18rpx; padding: 26rpx 28rpx; }

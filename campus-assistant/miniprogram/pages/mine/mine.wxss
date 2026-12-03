@@ -10,3 +10,5 @@
 .library-head { display: flex; align-items: center; gap: 14rpx; flex-wrap: wrap; }
 .library .row-desc { margin-top: 10rpx; line-height: 1.7; }
 .sign-out { color: var(--seal); }
+.row-title { text-align: left; }
+.row-hover { background: var(--paper); }
