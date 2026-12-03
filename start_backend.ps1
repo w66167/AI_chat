@@ -20,6 +20,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# PowerShell 5.1 在 chcp 65001 控制台下中文会重复/乱码（「正正在在启启动动」），
+# 把输出编码对齐成 UTF-8 就正常了。
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendDir = Join-Path $root 'backend'
 $dataDir = Join-Path $backendDir 'data'
