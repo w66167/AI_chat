@@ -4,9 +4,12 @@
 .record { border-bottom: 1rpx solid var(--line); }
 .record:last-child { border-bottom: 0; }
 .record-head { display: flex; align-items: center; gap: 20rpx; padding: 28rpx; width: 100%; }
+.record-head-hover { background: var(--paper); }
 .record-question { font-size: 28rpx; }
 .chevron-down { transform: rotate(135deg); }
 .record-body { padding: 0 28rpx 28rpx; }
 .record-answer { display: block; font-size: 27rpx; line-height: 1.85; color: var(--ink-2); white-space: pre-wrap; word-break: break-all; margin-bottom: 20rpx; }
 .record-body .slip { background: var(--paper); }
+.record-body .slip-hover { background: var(--line); }
 .record-again { color: var(--green); font-size: 25rpx; margin-top: 20rpx; padding: 6rpx 0; }
+.record-again-hover { opacity: .85; }
