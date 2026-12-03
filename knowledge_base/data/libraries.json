@@ -94,25 +94,29 @@
     },
     {
       "id": "visitor-guide",
-      "name": "杭电游客参观指南",
+      "name": "访客系统",
       "audience": [
         "guest"
       ],
-      "version": "待补",
-      "updated_at": "",
-      "content_status": "pending",
-      "index_ready": false,
-      "scope_text": "杭州电子科技大学 · 公众参观与校园导览",
-      "summary": "面向来校访客的校园参观指南，关注参观预约、交通到校、校园导览、校史概况与访客服务等主题。",
+      "version": "visitor-2026.11",
+      "updated_at": "2026-11-26",
+      "content_status": "ready",
+      "index_ready": true,
+      "scope_text": "杭州电子科技大学 · 访客预约与访客车辆停车优惠",
+      "summary": "面向访客与教职工的访客系统使用说明：访客预约入口、车牌与审批、访客码与免费停车短信、临时添加免费停车与停车优惠配额查询。属公开办事指引，游客登录后可查。",
       "documents": [
         {
-          "title": "杭州电子科技大学游客参观指南",
-          "version": "待补",
-          "updated_at": "",
-          "pages": 0
+          "title": "访客系统使用说明",
+          "version": "visitor-2026.11",
+          "updated_at": "2026-11-26",
+          "pages": 7
         }
       ],
-      "chunks_path": null
+      "chunks_path": "data/handbook_chunks.jsonl",
+      "doc_index": [
+        29,
+        29
+      ]
     },
     {
       "id": "student-handbook",

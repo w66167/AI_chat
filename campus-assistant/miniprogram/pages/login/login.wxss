@@ -1,23 +1,24 @@
-.login-page { padding-top: 64rpx; padding-bottom: 64rpx; }
-.welcome { margin-bottom: 54rpx; }
-.brand-mark { width: 88rpx; height: 88rpx; line-height: 88rpx; margin-bottom: 28rpx; border-radius: 22rpx; background: var(--green); color: #fff; text-align: center; font-family: var(--serif); font-size: 46rpx; font-weight: 700; }
-.welcome .page-title { font-size: 42rpx; }
-.welcome .page-sub { margin-top: 14rpx; }
-.role-list { display: flex; flex-direction: column; gap: 16rpx; }
-.login-page .role-list .role-option { width: 100%; margin: 0; display: flex; align-items: center; gap: 20rpx; padding: 26rpx 24rpx; border: 2rpx solid var(--line); border-radius: 18rpx; background: var(--card); }
-.login-page .role-list .role-selected { border-color: var(--green); background: var(--green-soft); }
-.role-avatar { width: 68rpx; height: 68rpx; line-height: 68rpx; border-radius: 50%; background: var(--paper); color: var(--green); text-align: center; font-family: var(--serif); font-size: 32rpx; font-weight: 700; flex-shrink: 0; }
-.role-selected .role-avatar { background: var(--green); color: #fff; }
-.role-main { flex: 1; min-width: 0; }
-.role-name { font-size: 29rpx; font-weight: 600; }
-.role-desc { margin-top: 6rpx; font-size: 23rpx; color: var(--ink-2); line-height: 1.65; }
-.role-radio { width: 32rpx; height: 32rpx; border: 2rpx solid var(--line); border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--card); flex-shrink: 0; }
-.role-selected .role-radio { border-color: var(--green); }
-.role-radio-dot { width: 16rpx; height: 16rpx; border-radius: 50%; background: var(--green); }
-.teacher-code { margin-top: 24rpx; padding: 26rpx; }
-.code-label { font-size: 26rpx; font-weight: 600; }
-.code-help { margin-top: 8rpx; font-size: 23rpx; color: var(--ink-2); line-height: 1.7; }
-.code-input { height: 88rpx; margin-top: 18rpx; padding: 0 22rpx; background: var(--paper); border: 1rpx solid var(--line); border-radius: 12rpx; font-size: 28rpx; }
-.login-error { margin-top: 24rpx; }
-.login-page .login-form .login-submit { width: 100%; margin-top: 32rpx; }
-.login-note { margin-top: 20rpx; color: var(--ink-2); font-size: 23rpx; line-height: 1.8; text-align: center; }
+.login { min-height: 100vh; background: var(--paper); }
+.login-hero { background: var(--green); color: #fff; padding: 72rpx 44rpx 62rpx; }
+.login-school { font-size: 23rpx; color: #b9d6cc; }
+.login-title { font-family: var(--serif); font-size: 64rpx; line-height: 1.25; font-weight: 700; margin-top: 18rpx; }
+.login-sub { max-width: 560rpx; font-size: 25rpx; line-height: 1.7; color: #d7e8e2; margin-top: 22rpx; }
+.login-body { padding: 32rpx 32rpx 64rpx; }
+.login-body > .notice + .section { margin-top: 32rpx; }
+
+.role-row { position: relative; padding: 26rpx 28rpx; }
+.role-row:last-child { border-bottom: 0; }
+.role-row.role-active { background: var(--green-soft); }
+.role-avatar { width: 76rpx; height: 76rpx; line-height: 76rpx; text-align: center; border-radius: 50%; flex-shrink: 0; background: #edf1ee; color: var(--ink-2); font-family: var(--serif); font-size: 32rpx; font-weight: 700; }
+.role-active .role-avatar { background: var(--green); color: #fff; }
+.role-head { display: flex; align-items: center; gap: 14rpx; flex-wrap: wrap; }
+.role-state { font-size: 21rpx; color: var(--green); }
+.role-row .row-desc { line-height: 1.6; }
+
+.code-box { background: var(--card); border-radius: 16rpx; padding: 0 26rpx; height: 92rpx; }
+.code-input { height: 92rpx; font-size: 28rpx; }
+.code-placeholder { color: var(--ink-3); }
+.code-hint { color: var(--ink-3); font-size: 22rpx; margin-top: 12rpx; }
+
+.login-submit { width: 100%; margin-top: 52rpx; }
+.login-note { color: var(--ink-3); font-size: 22rpx; line-height: 1.7; text-align: center; margin-top: 24rpx; }

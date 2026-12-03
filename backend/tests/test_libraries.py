@@ -112,33 +112,35 @@ def test_identity_routing():
         ['public-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']
     assert [i['id'] for i in libraries.for_identity('staff')] == \
         ['public-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']
-    # 国家教育法规、学生手册、计算机学院培养方案都已接入检索；教职工手册内容待补
+    # 国家教育法规、学生手册、计算机学院培养方案、访客系统都已接入检索；教职工手册内容待补
     assert [i['id'] for i in libraries.searchable_for('student')] == \
         ['public-guide', 'student-handbook', 'computer-major-plans']
-    assert [i['id'] for i in libraries.searchable_for('guest')] == ['public-guide']
+    assert [i['id'] for i in libraries.searchable_for('guest')] == ['public-guide', 'visitor-guide']
     assert [i['id'] for i in libraries.pending_for('teacher')] == ['staff-handbook']
-    # 游客参观指南只给游客，维护状态供后台诊断，不追加到用户回答。
+    # 访客系统只给游客：在校身份看不到它；游客的两个库都已接入检索，没有待补库
     assert 'visitor-guide' not in [i['id'] for i in libraries.for_identity('student')]
     assert 'visitor-guide' not in [i['id'] for i in libraries.for_identity('teacher')]
-    assert [i['id'] for i in libraries.pending_for('guest')] == ['visitor-guide']
+    assert libraries.pending_for('guest') == []
 
 
 def test_chunk_owner():
     """知识块要能反查出所属知识库，否则按身份过滤无从谈起。"""
     chunks = load()
-    # 国家教育法规与学生手册共用 handbook_chunks.jsonl，按 doc_index 划分：前三份文件是国家法规
+    # 国家教育法规、学生手册与访客系统共用 handbook_chunks.jsonl，按 doc_index 划分：
+    # 前三份是国家法规，4-28 是学生手册，第 29 份是访客系统使用说明
     assert libraries.kb_of_chunk(chunks[0].id) == 'public-guide'
     assert libraries.kb_of_chunk(LAW) == 'public-guide'
     assert libraries.kb_of_chunk(DORM) == 'student-handbook'
     # 培养方案是独立的语料文件，整份都归 computer-major-plans
     assert libraries.kb_of_chunk(PLAN) == 'computer-major-plans'
     assert libraries.kb_of_chunk('hb-not-exist') is None
+    assert libraries.kb_of_chunk('vs-001') == 'visitor-guide'
     owner = libraries.chunk_owner_map()
     assert len(owner) == len(chunks), '每个条文块都要归属到某个知识库'
     counts = {}
     for kb_id in owner.values():
         counts[kb_id] = counts.get(kb_id, 0) + 1
-    assert counts == {'public-guide': 119, 'student-handbook': 467,
+    assert counts == {'public-guide': 119, 'student-handbook': 467, 'visitor-guide': 9,
                       'computer-major-plans': 433}, counts
 
 
@@ -161,13 +163,11 @@ def test_guest_only_reaches_public_law():
     """游客只能查国家教育法规：检索器把校内规章排在最前，也不能出现在游客的回答里。"""
     resp = ask('对处分不服怎么申诉', 'guest', FakeRetriever(load(), ids=[DORM, LAW]))
     assert resp['kb_gap'] is False
-    assert [kb['id'] for kb in resp['knowledge_bases']] == ['public-guide']
+    assert [kb['id'] for kb in resp['knowledge_bases']] == ['public-guide', 'visitor-guide']
     assert [c['chunk_id'] for c in resp['citations']] == [LAW]
     assert resp['citations'][0]['kb']['name'] == '国家教育法规'
     assert DORM not in json.dumps(resp, ensure_ascii=False)
-    assert resp['kb_pending'] == ['杭电游客参观指南']
-    assert '杭电游客参观指南' not in resp['answer']
-    assert not any(term in resp['answer'] for term in ('待补', '尚未接入', '索引'))
+    assert resp['kb_pending'] == []              # 游客的两个库都已接入检索，没有待补库
 
 
 def test_guest_is_refused_when_only_restricted_chunks_match():

@@ -14,7 +14,7 @@ import re
 from . import libraries, qa
 from .config import KB_DIR
 
-# 手册 28 份文件的分类（按 handbook_docs.json 的 index）。手册目录本身没有分类，
+# 知识库 29 份文件的分类（按 handbook_docs.json 的 index）。手册目录本身没有分类，
 # 这里按事项归并，方便在手机上找。
 CATEGORIES = [
     ('国家法规', [1, 2, 3]),
@@ -24,6 +24,7 @@ CATEGORIES = [
     ('课外与学分', [15, 17, 28]),
     ('奖励与资助', [20, 21, 22, 23, 24, 25]),
     ('校园生活', [19, 26, 27]),
+    ('访客服务', [29]),
 ]
 
 # 游客能查的只有国家法规，问答条目（handbook_qa.json）都是校内规章，所以单独给几个问题。
@@ -85,6 +86,17 @@ def _doc_kb(doc):
     return None
 
 
+def _needs_identity(kb_id):
+    """这份文件的库是不是「要登录在校身份」才能看。
+
+    只有这类才计入 hidden 的登录提示。纯游客库（audience 只有 guest）在校身份
+    本来就看不了，把它算成「待绑定身份」会误导学生多出一份查不到的校内规章。
+    """
+    kb = libraries.library(kb_id) or {}
+    audience = kb.get('audience') or []
+    return bool(audience) and 'guest' not in audience
+
+
 def _doc_brief(doc, kb_id):
     kb = libraries.library(kb_id) or {}
     return {'index': doc['index'], 'name': doc['name'], 'category': category_of(doc['index']),
@@ -109,7 +121,7 @@ def catalog(identity):
             kb_id = _doc_kb(doc)
             if kb_id in allowed:
                 items.append(_doc_brief(doc, kb_id))
-            else:
+            elif _needs_identity(kb_id):
                 hidden += 1
         if items:
             groups.append({'category': name, 'docs': items})

@@ -342,8 +342,8 @@ def test_wechat_mode_requires_code():
 
 def test_catalog_by_identity():
     guest, student = handbook.catalog('guest'), handbook.catalog('student')
-    assert (guest['visible'], guest['hidden'], guest['total']) == (3, 25, 28)
-    assert [g['category'] for g in guest['groups']] == ['国家法规']
+    assert (guest['visible'], guest['hidden'], guest['total']) == (4, 25, 29)
+    assert [g['category'] for g in guest['groups']] == ['国家法规', '访客服务']
     assert (student['visible'], student['hidden']) == (28, 0)
     assert len(student['groups']) == 7
     indexes = sorted(d['index'] for g in student['groups'] for d in g['docs'])
@@ -426,7 +426,7 @@ def test_suggested_questions_have_answers_in_allowed_libraries():
             assert resp['behavior'] in ('answer', 'answer_with_caveat'), (identity, question, resp['behavior'])
             assert resp['citations'], (identity, question)
             assert all(c['kb']['id'] in allowed for c in resp['citations']), (identity, question)
-            assert all(c['kb']['id'] not in ('visitor-guide', 'staff-handbook') for c in resp['citations'])
+            assert all(c['kb']['id'] not in ('staff-handbook',) for c in resp['citations'])
             if identity == 'guest':
                 assert all(c['kb']['id'] == 'public-guide' for c in resp['citations']), question
 
@@ -508,7 +508,7 @@ def test_http_end_to_end():
         assert c.call('/v1/ask', {'question': '宿舍几点熄灯'})[0] == 401
         c.token = ''                                         # 不带令牌才是游客
         assert c.call('/v1/handbook/article?id=' + DORM)[0] == 404
-        assert c.call('/v1/handbook/catalog')[1]['visible'] == 3
+        assert c.call('/v1/handbook/catalog')[1]['visible'] == 4
     finally:
         server.shutdown()
 
