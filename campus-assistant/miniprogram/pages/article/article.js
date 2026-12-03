@@ -31,7 +31,8 @@ Page({
   },
 
   openDoc() {
-    wx.navigateTo({ url: '/pages/doc/doc?index=' + this.data.item.doc_index });
+    const item = this.data.item;
+    wx.navigateTo({ url: '/pages/doc/doc?kb=' + encodeURIComponent(item.kb.id) + '&index=' + item.doc_index });
   },
 
   copy() {

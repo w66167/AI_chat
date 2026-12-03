@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 from urllib.error import HTTPError
 
-from app import answer, generator
+from app import answer, generator, libraries, llm
 from app.schemas import AskRequest
 
 
@@ -152,46 +152,69 @@ class GeneratorHttpTest(unittest.TestCase):
 
 
 class AnswerGenerationTest(unittest.TestCase):
+    """生成层现为 llm.generate：返回 {'answerable','answer','cited','followups','model'}，
+    失败抛 LLMError。respond 的 generate 参数是测试注入点。
+    假条文要登记知识库归属，否则会被身份过滤掉（默认身份是游客）。"""
+
+    def setUp(self):
+        self._owner = libraries._CHUNK_OWNER
+        libraries._CHUNK_OWNER = {'c1': 'public-guide', 'c2': 'public-guide'}
+
+    def tearDown(self):
+        libraries._CHUNK_OWNER = self._owner
+
     def test_successful_generation_keeps_response_contract(self):
         cfg = FakeConfig(generator_settings())
         retriever = FakeRetriever()
-        with mock.patch.object(answer.generator, 'generate',
-                               return_value=('请提交真实完整的申请材料。', '')) as generate:
-            response = answer.respond(
-                AskRequest(question='测试怎么办？'), cfg=cfg, retriever=retriever)
+        generate = mock.Mock(return_value={
+            'answerable': True, 'answer': '请提交真实完整的申请材料。',
+            'cited': ['c1', 'c2'], 'followups': [], 'model': 'test-model'})
+        response = answer.respond(
+            AskRequest(question='测试怎么办？'), cfg=cfg, retriever=retriever, generate=generate)
 
         self.assertEqual('answer', response['behavior'])
         self.assertEqual('请提交真实完整的申请材料。', response['answer'])
         self.assertEqual(['c1', 'c2'], [c['chunk_id'] for c in response['citations']])
+        self.assertEqual('generated', response['answer_mode'])
+        self.assertEqual('test-model', response['model'])
         self.assertFalse(response['degraded'])
         generate.assert_called_once()
 
     def test_generation_failure_returns_template_and_marks_degraded(self):
         cfg = FakeConfig(generator_settings())
         retriever = FakeRetriever()
-        with mock.patch.object(answer.generator, 'generate',
-                               return_value=(None, 'timeout')):
-            response = answer.respond(
-                AskRequest(question='测试怎么办？'), cfg=cfg, retriever=retriever)
+        generate = mock.Mock(side_effect=llm.LLMError('timeout'))
+        response = answer.respond(
+            AskRequest(question='测试怎么办？'), cfg=cfg, retriever=retriever, generate=generate)
 
         self.assertEqual('answer', response['behavior'])
         self.assertIn('第一条测试规定', response['answer'])
         self.assertIn('出处：', response['answer'])
+        self.assertEqual('excerpt', response['answer_mode'])
         self.assertTrue(response['degraded'])
         self.assertEqual(['c1', 'c2'], [c['chunk_id'] for c in response['citations']])
 
+    def test_model_says_unanswerable_refuses(self):
+        cfg = FakeConfig(generator_settings())
+        generate = mock.Mock(return_value={
+            'answerable': False, 'answer': '', 'cited': [], 'followups': [], 'model': 'test-model'})
+        response = answer.respond(
+            AskRequest(question='测试怎么办？'), cfg=cfg, retriever=FakeRetriever(), generate=generate)
+
+        self.assertEqual('refuse_noanswer', response['behavior'])
+        self.assertEqual([], response['citations'])
+
     def test_non_answer_paths_do_not_call_generator(self):
         cfg = FakeConfig(generator_settings())
-        with mock.patch.object(answer.generator, 'generate',
-                               side_effect=AssertionError('非作答路径不应调用生成层')) as generate:
-            boundary = answer.respond(
-                AskRequest(question='帮我报修宿舍漏水'), cfg=cfg,
-                retriever=FakeRetriever())
-            clarify = answer.respond(
-                AskRequest(question='宿舍'), cfg=cfg, retriever=FakeRetriever())
-            refused = answer.respond(
-                AskRequest(question='图书馆几点开门？'), cfg=cfg,
-                retriever=FakeRetriever(hits=[]))
+        generate = mock.Mock(side_effect=AssertionError('非作答路径不应调用生成层'))
+        boundary = answer.respond(
+            AskRequest(question='帮我报修宿舍漏水'), cfg=cfg,
+            retriever=FakeRetriever(), generate=generate)
+        clarify = answer.respond(
+            AskRequest(question='宿舍'), cfg=cfg, retriever=FakeRetriever(), generate=generate)
+        refused = answer.respond(
+            AskRequest(question='图书馆几点开门？'), cfg=cfg,
+            retriever=FakeRetriever(hits=[]), generate=generate)
 
         self.assertEqual('refuse_boundary', boundary['behavior'])
         self.assertEqual('clarify', clarify['behavior'])

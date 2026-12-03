@@ -174,7 +174,7 @@ function ask(question, previousQuestion, sessionId) {
 function feedback(payload) { return request('/v1/feedback', 'POST', payload); }
 function suggestions() { return request('/v1/suggestions', 'GET'); }
 function catalog() { return request('/v1/handbook/catalog', 'GET'); }
-function doc(index) { return request('/v1/handbook/doc?' + query({ index: index }), 'GET'); }
+function doc(kb, index) { return request('/v1/handbook/doc?' + query({ kb: kb, index: index }), 'GET'); }
 function article(chunkId) { return request('/v1/handbook/article?' + query({ id: chunkId }), 'GET'); }
 function search(keyword) { return request('/v1/handbook/search?' + query({ q: keyword }), 'GET'); }
 function history() { return request('/v1/history', 'GET'); }

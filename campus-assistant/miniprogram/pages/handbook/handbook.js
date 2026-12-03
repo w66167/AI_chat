@@ -71,7 +71,8 @@ Page({
   clearSearch() { this.setData({ keyword: '', searched: '', results: [] }); },
 
   openDoc(event) {
-    wx.navigateTo({ url: '/pages/doc/doc?index=' + event.currentTarget.dataset.index });
+    const dataset = event.currentTarget.dataset;
+    wx.navigateTo({ url: '/pages/doc/doc?kb=' + encodeURIComponent(dataset.kb) + '&index=' + dataset.index });
   },
 
   openArticle(event) {

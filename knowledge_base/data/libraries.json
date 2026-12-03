@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_note": "知识库注册表（唯一数据源）。身份→知识库的映射由每个知识库的 audience 推导。改完这个文件要跑 `python knowledge_base/scripts/export_libraries.py` 重新生成小程序端的 miniprogram/data/libraries.js，否则后端测试会报不同步。 每个知识库用 chunks_path 声明自己那份语料文件：检索层按 config.json 的 corpus.chunks_paths 把这几份拼成一份语料建索引，后端再按 chunks_path 反查一个知识块属于哪个库。多个知识库共用同一份语料时，用 doc_index=[起,止]（含两端，对应切块里的 doc_index）划分各自的文件范围。",
+  "_note": "知识库注册表（唯一数据源）。身份→知识库的映射由每个知识库的 audience 推导。改完这个文件要跑 `python knowledge_base/scripts/export_libraries.py` 重新生成小程序端的 miniprogram/data/libraries.js，否则后端测试会报不同步。 每个知识库用 chunks_path 声明自己那份语料文件：检索层按 config.json 的 corpus.chunks_paths 把这几份拼成一份语料建索引，后端再按 chunks_path 反查一个知识块属于哪个库。多个知识库共用同一份语料时，用 doc_index=[起,止]（含两端，对应切块里的 doc_index）划分各自的文件范围。浏览侧（目录/搜索/原文）同样由这份注册表驱动：browse_category 给整库一个浏览分类，browse_categories 按 doc_indexes 把库内文件细分成多个分类（顺序即目录顺序）；两者都不写时用知识库名作分类。新增知识库登记好 chunks_path 后浏览页自动收录，无需改后端浏览代码。",
   "_identity_note": "app=true 的身份出现在用户端小程序；app=false 是管理端角色（知识维护人员 / 知识审核员），它们对系统负责而不是使用系统，因此只在知识维护流程（knowledge_base/scripts/kb_admin.py）里出现，不进用户端的身份切换。audience 里的 staff 覆盖这两个管理端角色。",
   "identities": [
     {
@@ -89,7 +89,8 @@
       "doc_index": [
         1,
         3
-      ]
+      ],
+      "browse_category": "国家法规"
     },
     {
       "id": "visitor-guide",
@@ -115,7 +116,8 @@
       "doc_index": [
         29,
         29
-      ]
+      ],
+      "browse_category": "访客服务"
     },
     {
       "id": "student-handbook",
@@ -287,6 +289,14 @@
       "doc_index": [
         4,
         28
+      ],
+      "browse_categories": [
+        { "name": "学籍与成绩", "doc_indexes": [4, 5, 6, 7, 13, 14] },
+        { "name": "毕业与学位", "doc_indexes": [8, 16] },
+        { "name": "纪律与申诉", "doc_indexes": [9, 10, 11, 12, 18] },
+        { "name": "课外与学分", "doc_indexes": [15, 17, 28] },
+        { "name": "奖励与资助", "doc_indexes": [20, 21, 22, 23, 24, 25] },
+        { "name": "校园生活", "doc_indexes": [19, 26, 27] }
       ]
     },
     {
@@ -323,7 +333,8 @@
           "pages": 8
         }
       ],
-      "chunks_path": "data/major_chunks.jsonl"
+      "chunks_path": "data/major_chunks.jsonl",
+      "browse_category": "培养方案"
     },
     {
       "id": "staff-handbook",

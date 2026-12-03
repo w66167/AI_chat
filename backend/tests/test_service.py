@@ -342,21 +342,33 @@ def test_wechat_mode_requires_code():
 
 def test_catalog_by_identity():
     guest, student = handbook.catalog('guest'), handbook.catalog('student')
-    assert (guest['visible'], guest['hidden'], guest['total']) == (4, 25, 29)
+    # 手册 29 份 + 培养方案 3 份；游客看不到校内 28 份（学生手册 25 + 培养方案 3）
+    assert (guest['visible'], guest['hidden'], guest['total']) == (4, 28, 32)
     assert [g['category'] for g in guest['groups']] == ['国家法规', '访客服务']
-    assert (student['visible'], student['hidden']) == (28, 0)
-    assert len(student['groups']) == 7
-    indexes = sorted(d['index'] for g in student['groups'] for d in g['docs'])
-    assert indexes == list(range(1, 29)), '28 份文件每份都要归到某个分类'
+    assert (student['visible'], student['hidden']) == (31, 0)
+    assert len(student['groups']) == 8
+    docs = [d for g in student['groups'] for d in g['docs']]
+    handbook_indexes = sorted(d['index'] for d in docs if d['kb_id'] != 'computer-major-plans')
+    assert handbook_indexes == list(range(1, 29)), '手册 28 份文件每份都要归到某个分类'
+    plans = [d for d in docs if d['kb_id'] == 'computer-major-plans']
+    assert sorted(d['index'] for d in plans) == [1, 2, 3]
+    assert all(d['category'] == '培养方案' for d in plans)
 
 
 def test_document_and_article_respect_identity():
-    assert handbook.document('guest', 26) is None            # 住宿规定：游客不可见
-    assert handbook.document('guest', 999) is None           # 不存在的文件：同样的回答
-    doc = handbook.document('student', 26)
+    assert handbook.document('guest', 'student-handbook', 26) is None   # 住宿规定：游客不可见
+    assert handbook.document('guest', 'student-handbook', 999) is None  # 不存在的文件：同样的回答
+    doc = handbook.document('student', 'student-handbook', 26)
     assert doc['doc']['name'] == '杭州电子科技大学学生住宿管理规定'
     assert sum(len(c['articles']) for c in doc['chapters']) == 52
-    assert handbook.document('guest', 1)['doc']['kb_id'] == 'public-guide'
+    assert handbook.document('guest', 'public-guide', 1)['doc']['kb_id'] == 'public-guide'
+    # 文件按 (知识库, doc_index) 定位：培养方案的 doc_index 也从 1 编号，不能和手册串库
+    assert handbook.document('student', 'student-handbook', 1) is None
+    assert handbook.document('guest', 'computer-major-plans', 1) is None
+    plan = handbook.document('student', 'computer-major-plans', 1)
+    assert plan['doc']['kb_id'] == 'computer-major-plans'
+    assert plan['doc']['name'] == '杭州电子科技大学2025级计算机科学与技术专业培养方案'
+    assert sum(len(c['articles']) for c in plan['chapters']) == plan['doc']['chunks']
 
     assert handbook.article('guest', DORM) is None
     art = handbook.article('student', DORM)
@@ -364,6 +376,10 @@ def test_document_and_article_respect_identity():
     assert art['kb']['id'] == 'student-handbook' and '熄灯' in art['text']
     assert art['prev']['id'] == 'hb-509' and art['next']['id'] == 'hb-511'
     assert handbook.article('student', 'hb-999') is None
+    # 培养方案的条文同样能看原文（问答引用点进来的就是这条路）
+    plan_art = handbook.article('student', 'hb-1087')
+    assert plan_art['kb']['id'] == 'computer-major-plans' and plan_art['category'] == '培养方案'
+    assert handbook.article('guest', 'hb-1087') is None
     # 一份文件的第一条没有「上一条」，不会翻到别的文件里去
     first = handbook.article('student', doc['chapters'][0]['articles'][0]['id'])
     assert first['prev'] is None
@@ -465,8 +481,9 @@ def test_http_end_to_end():
         assert r['identity_type'] == 'student' and r['citations'][0]['chunk_id'] == DORM
         code, art = c.call('/v1/handbook/article?id=' + r['citations'][0]['chunk_id'])
         assert code == 200 and art['article'] == '第二十二条'  # 回答里的引用都能点进原文
-        assert c.call('/v1/handbook/catalog')[1]['visible'] == 28
-        assert c.call('/v1/handbook/doc?index=26')[1]['doc']['chunks'] == 52
+        assert c.call('/v1/handbook/catalog')[1]['visible'] == 31
+        assert c.call('/v1/handbook/doc?kb=student-handbook&index=26')[1]['doc']['chunks'] == 52
+        assert c.call('/v1/handbook/doc?kb=computer-major-plans&index=1')[1]['doc']['kb_id'] == 'computer-major-plans'
         assert c.call('/v1/handbook/search?q=%E7%86%84%E7%81%AF')[1]['items'][0]['id'] == DORM
         assert len(c.call('/v1/suggestions')[1]['questions']) == 8
 

@@ -42,7 +42,7 @@
     <view class="group" wx:for="{{groups}}" wx:key="category" wx:for-item="group" wx:if="{{category === '全部' || category === group.category}}">
       <view class="group-title" wx:if="{{category === '全部'}}">{{group.category}}</view>
       <view class="panel">
-        <button class="row" wx:for="{{group.docs}}" wx:key="index" wx:for-item="doc" data-index="{{doc.index}}" bindtap="openDoc">
+        <button class="row" wx:for="{{group.docs}}" wx:key="index" wx:for-item="doc" data-index="{{doc.index}}" data-kb="{{doc.kb_id}}" bindtap="openDoc">
           <view class="row-main">
             <view class="row-title doc-name">{{doc.name}}</view>
             <view class="row-desc">第 {{doc.page_start}}–{{doc.page_end}} 页，{{doc.chunks}} 条</view>

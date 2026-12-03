@@ -1,5 +1,8 @@
 ﻿# AI_chat 后端启动脚本（本地开发用）
 #
+# 注意：本文件必须保存为「UTF-8 带 BOM」，否则 Windows PowerShell 5.1 会把中文读成乱码并报语法错。
+#       VS Code / PyCharm 另存时会保留原编码；用脚本改过这个文件后请检查 BOM 还在。
+#
 # 用法：
 #   .\start_backend.ps1                # 用下面默认的解释器启动到 8000 端口
 #   .\start_backend.ps1 -Port 8001     # 换端口
@@ -7,9 +10,10 @@
 # 想改用向量检索（需要先在 knowledge_base 里建好索引、装好 transformers）时，
 # 把 -Python 换成 GPU 环境：
 #   .\start_backend.ps1 -Python 'D:\venvs\pytorch-gpu\Scripts\python.exe'
+# 不传 -Python 时脚本会自己判断：索引已建好 → 用 GPU 环境；否则用 Anaconda。
 
 param(
-    [string]$Python = 'D:\anaconda\python.exe',
+    [string]$Python = '',
     [int]$Port = 8000
 )
 
@@ -18,6 +22,23 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendDir = Join-Path $root 'backend'
 $dataDir = Join-Path $backendDir 'data'
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+
+# 自动挑解释器：向量索引要配 torch + transformers，只有 GPU 环境里有
+$venvPython = 'D:\venvs\pytorch-gpu\Scripts\python.exe'
+$indexFile = Join-Path $root 'knowledge_base\data\indexes\bge-large-zh-v1.5.npz'
+if (-not $Python) {
+    if ((Test-Path -LiteralPath $indexFile) -and (Test-Path -LiteralPath $venvPython)) {
+        $Python = $venvPython
+        Write-Host "检测到向量索引 → 用 GPU 环境启动（向量检索 + 重排）" -ForegroundColor Cyan
+    } else {
+        $Python = 'D:\anaconda\python.exe'
+        if (Test-Path -LiteralPath $indexFile) {
+            Write-Host "索引已存在但找不到 GPU 环境，只能用 Anaconda 起（会退回关键词检索）" -ForegroundColor Yellow
+        } else {
+            Write-Host "没有向量索引 → 用 Anaconda 启动（关键词检索）" -ForegroundColor Cyan
+        }
+    }
+}
 
 if (-not (Test-Path -LiteralPath $Python)) {
     Write-Host "找不到解释器：$Python" -ForegroundColor Red
@@ -51,9 +72,10 @@ Start-Process -FilePath $Python `
     -RedirectStandardError $errLog `
     -WindowStyle Hidden | Out-Null
 
-# 等接口真正可用（最多 60 秒；检索器预热期间 status=warming、chunks 还是 0）
+# 等接口真正可用（最多 180 秒；检索器预热期间 status=warming、chunks 还是 0）
+# 用向量检索时启动要加载嵌入模型 + 重排模型（约 3.5 GB），慢一点是正常的
 $health = $null
-for ($i = 1; $i -le 60; $i++) {
+for ($i = 1; $i -le 180; $i++) {
     Start-Sleep -Seconds 1
     try {
         $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/v1/health" -UseBasicParsing -TimeoutSec 3

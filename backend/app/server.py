@@ -10,7 +10,7 @@
     POST /v1/feedback               反馈
     GET  /v1/suggestions            示例问题（按身份）
     GET  /v1/handbook/catalog       手册目录（按身份）
-    GET  /v1/handbook/doc?index=    一份文件的条文列表
+    GET  /v1/handbook/doc?kb=&index= 一份文件的条文列表
     GET  /v1/handbook/article?id=   一条条文原文
     GET  /v1/handbook/search?q=     条文关键词搜索
     GET  /v1/history                我的提问记录（需登录身份）
@@ -300,7 +300,7 @@ class Handler(BaseHTTPRequestHandler):
             index = int(query.get('index') or 0)
         except ValueError:
             index = 0
-        data = handbook.document(self._identity(self._user()), index)
+        data = handbook.document(self._identity(self._user()), query.get('kb') or '', index)
         if not data:
             # 不存在和无权查看给同一个回答，不透露受限文件是否存在
             return self._error(404, 'NOT_AVAILABLE', '这份文件不存在，或当前身份无权查看')
@@ -352,7 +352,7 @@ pre{background:#f7f7f7;padding:12px;overflow:auto}td{padding:3px 14px 3px 0;vert
 <tr><td><code>POST /v1/feedback</code></td><td><code>{"session_id","message_id","resolved","score"}</code></td></tr>
 <tr><td><code>GET /v1/suggestions</code></td><td>示例问题</td></tr>
 <tr><td><code>GET /v1/handbook/catalog</code></td><td>手册目录</td></tr>
-<tr><td><code>GET /v1/handbook/doc?index=4</code></td><td>一份文件的条文列表</td></tr>
+<tr><td><code>GET /v1/handbook/doc?kb=student-handbook&amp;index=4</code></td><td>一份文件的条文列表</td></tr>
 <tr><td><code>GET /v1/handbook/article?id=hb-510</code></td><td>条文原文</td></tr>
 <tr><td><code>GET /v1/handbook/search?q=补考</code></td><td>条文搜索</td></tr>
 <tr><td><code>GET /v1/history</code></td><td>我的提问记录</td></tr>
