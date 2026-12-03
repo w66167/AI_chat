@@ -1,0 +1,85 @@
+{
+ "source": "9-会计学院.pdf",
+ "college": "会计学院",
+ "pages": 49,
+ "chunks": 534,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级会计学专业培养方案",
+   "label": "会计学专业",
+   "page_start": 2,
+   "page_end": 12,
+   "chunks": 139,
+   "chars": 18298,
+   "checks": {
+    "requirements": 9,
+    "courses": 113,
+    "relation_max_mark": 9,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 2,
+   "name": "杭州电子科技大学2025级会计学(ACCA)专业培养方案",
+   "label": "会计学(ACCA)专业",
+   "page_start": 13,
+   "page_end": 23,
+   "chunks": 147,
+   "chars": 19033,
+   "checks": {
+    "requirements": 9,
+    "courses": 120,
+    "relation_max_mark": 9,
+    "missing_credit_or_term": [
+     "课程：形势与政策1-8",
+     "课程：英语模块课程",
+     "课程：大学生心理健康教育1-2",
+     "课程：大学生职业发展与就业指导1-2",
+     "课程：大学计算机基础",
+     "课程：财务分析",
+     "课程：智能会计学基础综合实验"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 3,
+   "name": "杭州电子科技大学2025级财务管理专业培养方案",
+   "label": "财务管理专业",
+   "page_start": 24,
+   "page_end": 43,
+   "chunks": 195,
+   "chars": 25299,
+   "checks": {
+    "requirements": 18,
+    "courses": 141,
+    "relation_max_mark": 9,
+    "missing_credit_or_term": [
+     "课程：高级审计实验",
+     "课程：体育健康活动",
+     "课程：体育健康测试"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 4,
+   "name": "杭州电子科技大学2025级会计学（第二学士学位）专业培养方案",
+   "label": "会计学（第二学士学位）专业",
+   "page_start": 44,
+   "page_end": 49,
+   "chunks": 53,
+   "chars": 7400,
+   "checks": {
+    "requirements": 9,
+    "courses": 33,
+    "relation_max_mark": 9,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  }
+ ],
+ "errors": []
+}

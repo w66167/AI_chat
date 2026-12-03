@@ -1,0 +1,25 @@
+{
+ "source": "16-2025级民族预科生培养方案.pdf",
+ "college": "2025级民族预科生培养方案",
+ "pages": 4,
+ "chunks": 46,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级本科预科生培养方案",
+   "label": "2025级民族预科生培养方案",
+   "page_start": 1,
+   "page_end": 4,
+   "chunks": 46,
+   "chars": 5281,
+   "checks": {
+    "requirements": 0,
+    "courses": 22,
+    "relation_max_mark": 0,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  }
+ ],
+ "errors": []
+}

@@ -1,0 +1,63 @@
+{
+ "source": "12-网络空间安全学院.pdf",
+ "college": "网络空间安全学院",
+ "pages": 44,
+ "chunks": 470,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级信息安全专业培养方案",
+   "label": "信息安全专业",
+   "page_start": 2,
+   "page_end": 16,
+   "chunks": 163,
+   "chars": 19160,
+   "checks": {
+    "requirements": 11,
+    "courses": 109,
+    "relation_max_mark": 0,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 2,
+   "name": "杭州电子科技大学2025级网络工程专业培养方案",
+   "label": "网络工程专业",
+   "page_start": 17,
+   "page_end": 31,
+   "chunks": 160,
+   "chars": 20521,
+   "checks": {
+    "requirements": 11,
+    "courses": 114,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：英语类/日语类",
+     "课程：高等数学(高等数学A1、高等数学A2)",
+     "课程：程序设计课程设计",
+     "课程：大学物理(大学物理、物理学原理及工程应用)",
+     "课程：毕业设计"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 3,
+   "name": "杭州电子科技大学2025级网络空间安全专业培养方案",
+   "label": "网络空间安全专业",
+   "page_start": 32,
+   "page_end": 44,
+   "chunks": 147,
+   "chars": 17952,
+   "checks": {
+    "requirements": 11,
+    "courses": 105,
+    "relation_max_mark": 0,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  }
+ ],
+ "errors": []
+}

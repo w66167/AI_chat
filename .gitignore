@@ -6,3 +6,8 @@ backend/data/feedback.jsonl
 # 密钥与运行数据：不进版本库
 backend/secrets.json
 backend/data/
+
+# 源 PDF（39MB，留本地作重新解析的源）与测试临时目录：不进版本库
+knowledge_base/raw/
+backend/campus-test-*/
+.tmp/

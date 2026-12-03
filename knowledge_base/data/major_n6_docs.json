@@ -1,0 +1,112 @@
+{
+ "source": "6-理学院.pdf",
+ "college": "理学院",
+ "pages": 47,
+ "chunks": 523,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级信息与计算科学专业培养方案",
+   "label": "信息与计算科学专业",
+   "page_start": 2,
+   "page_end": 13,
+   "chunks": 134,
+   "chars": 16727,
+   "checks": {
+    "requirements": 11,
+    "courses": 100,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：进阶英语读写、视听说等",
+     "课程：形势与政策(国家安全教育)"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 2,
+   "name": "杭州电子科技大学2025级数学与应用数学专业培养方案",
+   "label": "数学与应用数学专业",
+   "page_start": 14,
+   "page_end": 25,
+   "chunks": 105,
+   "chars": 12193,
+   "checks": {
+    "requirements": 11,
+    "courses": 75,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：中国近现代史纲要",
+     "课程：思想道德与法治",
+     "课程：习近平新时代中国特色社会主义思想概论",
+     "课程：毛泽东思想和中国特色社会主义理论体系概论",
+     "课程：马克思主义基本原理",
+     "课程：体育",
+     "课程：进阶英语读写、视听说等",
+     "课程：数学分析A",
+     "课程：解析几何",
+     "课程：C语言程序设计基础",
+     "课程：大学物理B",
+     "课程：大学军事",
+     "课程：形势与政策",
+     "课程：形势与政策(国家安全教育)",
+     "课程：大学生心理健康教育1",
+     "课程：大学生心理健康教育2",
+     "课程：大学生职业发展与就业指导"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 3,
+   "name": "杭州电子科技大学2025级光电信息科学与工程专业培养方案",
+   "label": "光电信息科学与工程专业",
+   "page_start": 26,
+   "page_end": 37,
+   "chunks": 150,
+   "chars": 18662,
+   "checks": {
+    "requirements": 11,
+    "courses": 120,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：课外读书活动",
+     "课程：社会实践",
+     "课程：数理方法",
+     "课程：电路原理",
+     "课程：WEBAPP前端设计与开发",
+     "课程：Java面向对象程序设计(甲)",
+     "课程：近代物理选讲"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 4,
+   "name": "杭州电子科技大学2025级应用物理学专业培养方案",
+   "label": "应用物理学专业",
+   "page_start": 38,
+   "page_end": 47,
+   "chunks": 134,
+   "chars": 15652,
+   "checks": {
+    "requirements": 11,
+    "courses": 103,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：马克思主义基本原理概率",
+     "课程：课外读书活动",
+     "课程：社会实践",
+     "课程：大学英语系列",
+     "课程：理学类学科导论",
+     "课程：电路与电子线路",
+     "课程：热力学统计物理",
+     "课程：WEB/APP前端设计及开发",
+     "课程：电路与电子线路实验"
+    ],
+    "needs_review": []
+   }
+  }
+ ],
+ "errors": []
+}

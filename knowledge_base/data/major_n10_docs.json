@@ -1,0 +1,145 @@
+{
+ "source": "10-经济学院.pdf",
+ "college": "经济学院",
+ "pages": 79,
+ "chunks": 849,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级金融学专业培养方案",
+   "label": "金融学专业",
+   "page_start": 2,
+   "page_end": 14,
+   "chunks": 146,
+   "chars": 18445,
+   "checks": {
+    "requirements": 9,
+    "courses": 112,
+    "relation_max_mark": 9,
+    "missing_credit_or_term": [
+     "课程：大学生心理健康教育1-2",
+     "课程：体育1-4",
+     "课程：高等数学A1、A2",
+     "课程：大学生职业发展与就业指导1-2",
+     "课程：英语/日语类课程"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 2,
+   "name": "杭州电子科技大学2025级金融学（CFA）专业培养方案",
+   "label": "金融学（CFA）专业",
+   "page_start": 15,
+   "page_end": 28,
+   "chunks": 150,
+   "chars": 19039,
+   "checks": {
+    "requirements": 9,
+    "courses": 115,
+    "relation_max_mark": 9,
+    "missing_credit_or_term": [
+     "课程：体育1-4",
+     "课程：高等数学A1、A2",
+     "课程：英语类课程",
+     "课程：大学生职业发展与就业指导1、2"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 3,
+   "name": "1杭州电子科技大学2025级金融数据科学（金融学+计算机科学与技术）双学士学位专业培养方案",
+   "label": "1杭州电子科技大学2025级金融数据科学（金融学+计算机科学与技术）双学士学位专业",
+   "page_start": 29,
+   "page_end": 44,
+   "chunks": 202,
+   "chars": 32217,
+   "checks": {
+    "requirements": 9,
+    "courses": 157,
+    "relation_max_mark": 9,
+    "missing_credit_or_term": [
+     "课程：大学生心理健康教育1、2",
+     "课程：体育1-4",
+     "课程：英语/日语类课程",
+     "课程：高等数学A1、A2",
+     "课程：大学物理/物理学原理及工程应用",
+     "课程：大学生职业发展与就业指导1、2",
+     "课程：金融软件建模与设计",
+     "课程：面向对象程序设计(C++/Java)",
+     "课程：软件开发实践1-3",
+     "课程：创新实践3(金融工程)"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 4,
+   "name": "杭州电子科技大学2025级统计学专业培养方案",
+   "label": "统计学专业",
+   "page_start": 45,
+   "page_end": 55,
+   "chunks": 129,
+   "chars": 15693,
+   "checks": {
+    "requirements": 9,
+    "courses": 93,
+    "relation_max_mark": 9,
+    "missing_credit_or_term": [
+     "课程：课外读书活动",
+     "课程：统计建模与数据分析",
+     "课程：人工智能和数字科技"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 5,
+   "name": "杭州电子科技大学2025级数字经济专业培养方案",
+   "label": "数字经济专业",
+   "page_start": 56,
+   "page_end": 71,
+   "chunks": 158,
+   "chars": 18811,
+   "checks": {
+    "requirements": 9,
+    "courses": 124,
+    "relation_max_mark": 5,
+    "missing_credit_or_term": [
+     "课程：大学生心理健康教育1-2",
+     "课程：体育1-4",
+     "课程：高等数学A1-A2",
+     "课程：国际交流英语1-2",
+     "课程：大学日语精读1-2",
+     "课程：人工智能思维与应用",
+     "课程：大学生职业发展与就业指导1-2",
+     "课程：数字经济前沿专题",
+     "课程：产业集聚理论与数值模拟应用",
+     "课程：数字经济案例与案例写作",
+     "课程：认识实习"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 6,
+   "name": "杭州电子科技大学2025级金融学（第二学士学位）专业培养方案",
+   "label": "金融学（第二学士学位）专业",
+   "page_start": 72,
+   "page_end": 79,
+   "chunks": 64,
+   "chars": 8356,
+   "checks": {
+    "requirements": 9,
+    "courses": 34,
+    "relation_max_mark": 9,
+    "missing_credit_or_term": [
+     "课程：创新实践3(金融工程)"
+    ],
+    "needs_review": []
+   }
+  }
+ ],
+ "errors": []
+}

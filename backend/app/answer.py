@@ -236,6 +236,14 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
     #    先过滤后取 top_k 而不是反过来——否则范围外的块会白占名额，出现「明明有权限却查不到」。
     query, previous = _history_query(question, req, req.session_id)
     allowed = [item['id'] for item in searchable]
+    # 问句点名了学院就把培养方案范围收窄到该学院（手册/法规等公共库保留），
+    # 否则 16 院同构课程文本会互相抢名额，出现「问 A 院答 B 院」。
+    mentioned = libraries.mentioned_colleges(question)
+    if mentioned:
+        allowed = [i for i in allowed
+                   if (libraries.library(i) or {}).get('kind') != 'college-plan'
+                   or i in mentioned]
+        base['knowledge_bases'] = [libraries.brief(libraries.library(i)) for i in allowed]
     top_k = cfg.kb['retrieval']['top_k']
     llm_cfg = cfg.get('llm') or {}
     pool = max(top_k, cfg.kb['retrieval'].get('candidates', 20))
@@ -265,6 +273,38 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
                      suggestions=_suggestions(question, policy['max_suggestions']),
                      boundary=None, degraded=False,
                      knowledge_version=_versions(searchable), latency_ms=0)
+
+    # ⑦-b 没点名学院时，同一门课在多个学院学分或开课学期不同 → 澄清而不是挑一个答（FR-11 / 方案 §6.4）
+    if not mentioned:
+        top_chunk = chunks[top_id]
+        if top_chunk.article.startswith('课程：'):
+            def facts_of(chunk):
+                c = re.search(r'学分 (\d+(?:\.\d+)?)', chunk.text)
+                t = re.search(r'开课学期 ([\d、,]+)', chunk.text)
+                return (c.group(1) if c else None, t.group(1) if t else None)
+            groups = {}
+            for cid, _ in hits:
+                if chunks[cid].article != top_chunk.article:
+                    continue
+                kb = libraries.kb_of_chunk(cid)
+                if (libraries.library(kb) or {}).get('kind') == 'college-plan':
+                    groups.setdefault(kb, facts_of(chunks[cid]))
+            vals = {v for v in groups.values() if v[0]}
+            if len(groups) >= 2 and len(vals) >= 2:
+                detail = '、'.join('%s %s 学分（开课学期 %s）' % (
+                    libraries.library(k)['name'], v[0], v[1] or '未注明')
+                    for k, v in groups.items() if v[0])
+                same = [cid for cid, _ in hits if chunks[cid].article == top_chunk.article]
+                return _resp(base,
+                             behavior='clarify',
+                             answer='「%s」在多个学院开设，学分或开课学期不同：%s。你是哪个学院的？' % (
+                                 top_chunk.article[len('课程：'):], detail),
+                             citations=[_citation(chunks[cid], libraries.kb_of_chunk(cid))
+                                        for cid in same],
+                             confidence=round(confidence, 3),
+                             suggestions=_suggestions(question, policy['max_suggestions']),
+                             boundary=None, degraded=False,
+                             knowledge_version=_versions(searchable), latency_ms=0)
 
     # ⑧ 生成：把前几名条文交给生成层组织回答。它只能引用给它的条文，
     #    也可以判断「这些条文答不了」——那就拒答，不硬凑。

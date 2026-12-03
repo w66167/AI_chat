@@ -1,0 +1,154 @@
+{
+ "source": "13-人文艺术与数字媒体学院法学院.pdf",
+ "college": "人文艺术与数字媒体学院法学院",
+ "pages": 85,
+ "chunks": 981,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级数字媒体技术专业培养方案",
+   "label": "数字媒体技术专业",
+   "page_start": 2,
+   "page_end": 15,
+   "chunks": 158,
+   "chars": 21080,
+   "checks": {
+    "requirements": 12,
+    "courses": 109,
+    "relation_max_mark": 12,
+    "missing_credit_or_term": [
+     "课程：进阶英语读写、听说等",
+     "课程：人工智能思维与应用",
+     "课程：数字媒体技术学科导论",
+     "课程：动作捕捉技术与应用",
+     "课程：操作系统课程设计"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 2,
+   "name": "杭州电子科技大学2025级工业设计专业培养方案",
+   "label": "工业设计专业",
+   "page_start": 16,
+   "page_end": 26,
+   "chunks": 126,
+   "chars": 14267,
+   "checks": {
+    "requirements": 10,
+    "courses": 88,
+    "relation_max_mark": 0,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 3,
+   "name": "杭州电子科技大学2025级数字媒体艺术专业培养方案",
+   "label": "数字媒体艺术专业",
+   "page_start": 27,
+   "page_end": 38,
+   "chunks": 140,
+   "chars": 17502,
+   "checks": {
+    "requirements": 13,
+    "courses": 94,
+    "relation_max_mark": 10,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 4,
+   "name": "杭州电子科技大学2025级社会学专业培养方案",
+   "label": "社会学专业",
+   "page_start": 39,
+   "page_end": 50,
+   "chunks": 136,
+   "chars": 15974,
+   "checks": {
+    "requirements": 12,
+    "courses": 107,
+    "relation_max_mark": 0,
+    "missing_credit_or_term": [
+     "课程：AI智能化办公"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 5,
+   "name": "杭州电子科技大学2025级法学专业培养方案",
+   "label": "法学专业",
+   "page_start": 51,
+   "page_end": 62,
+   "chunks": 144,
+   "chars": 15189,
+   "checks": {
+    "requirements": 12,
+    "courses": 114,
+    "relation_max_mark": 0,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 6,
+   "name": "杭州电子科技大学2025级传播学专业培养方案",
+   "label": "传播学专业",
+   "page_start": 63,
+   "page_end": 73,
+   "chunks": 159,
+   "chars": 18064,
+   "checks": {
+    "requirements": 8,
+    "courses": 122,
+    "relation_max_mark": 8,
+    "missing_credit_or_term": [
+     "课程：体育1-4",
+     "课程：外语类通识必修课",
+     "课程：大学生职业发展与职业指导",
+     "课程：智能媒介编辑技术",
+     "课程：视听内容创作综合实践1-2",
+     "课程：课外读书活动"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 7,
+   "name": "杭州电子科技大学2025级数字媒体艺术（专升本）专业培养方案",
+   "label": "数字媒体艺术（专升本）专业",
+   "page_start": 74,
+   "page_end": 78,
+   "chunks": 58,
+   "chars": 6722,
+   "checks": {
+    "requirements": 9,
+    "courses": 40,
+    "relation_max_mark": 9,
+    "missing_credit_or_term": [
+     "课程：数据分析与可视化设计"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 8,
+   "name": "杭州电子科技大学法学专业（第二学士学位）培养方案",
+   "label": "杭州电子科技大学法学专业（第二学士学位）",
+   "page_start": 79,
+   "page_end": 85,
+   "chunks": 60,
+   "chars": 6641,
+   "checks": {
+    "requirements": 11,
+    "courses": 40,
+    "relation_max_mark": 0,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  }
+ ],
+ "errors": []
+}

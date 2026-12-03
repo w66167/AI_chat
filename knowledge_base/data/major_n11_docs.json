@@ -1,0 +1,49 @@
+{
+ "source": "11-材料与环境工程学院.pdf",
+ "college": "材料与环境工程学院",
+ "pages": 33,
+ "chunks": 283,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级环境工程专业培养方案",
+   "label": "环境工程专业",
+   "page_start": 2,
+   "page_end": 15,
+   "chunks": 146,
+   "chars": 18047,
+   "checks": {
+    "requirements": 11,
+    "courses": 105,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：毛泽东思想和中国特色社会主义理论",
+     "课程：大学英语",
+     "课程：创业教育学分",
+     "课程：环境微生物学(双语)",
+     "课程：世界环境保护研究与进展(双语)",
+     "课程：仪器分析(双语)",
+     "课程：固体废物处理与处"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 2,
+   "name": "杭州电子科技大学2025级材料科学与工程专业培养方案",
+   "label": "材料科学与工程专业",
+   "page_start": 16,
+   "page_end": 33,
+   "chunks": 137,
+   "chars": 17304,
+   "checks": {
+    "requirements": 11,
+    "courses": 98,
+    "relation_max_mark": 0,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  }
+ ],
+ "errors": []
+}

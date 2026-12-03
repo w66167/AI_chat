@@ -116,6 +116,23 @@ def kb_of_chunk(chunk_id):
     return chunk_owner_map().get(chunk_id)
 
 
+def mentioned_colleges(question):
+    """问句里点名的学院（kind=college-plan 的库，按 name/aliases 匹配）。
+
+    别名只收「XX学院/ distinctive 简称」这类不易误碰的词：裸词「管理」「经济」
+    会命中「学籍管理」「经济学院以外的经济话题」，把检索范围错误收窄。
+    命中多个学院时全部返回（问「A 院和 B 院的区别」要两院都查）。
+    """
+    out = []
+    for item in libraries():
+        if item.get('kind') != 'college-plan':
+            continue
+        names = [item['name']] + list(item.get('aliases') or [])
+        if any(alias and alias in question for alias in names):
+            out.append(item['id'])
+    return out
+
+
 def filter_hits(hits, allowed_ids):
     """只保留属于 allowed_ids 这些知识库的命中。
 

@@ -1,0 +1,83 @@
+{
+ "source": "3-电子信息学院.pdf",
+ "college": "电子信息学院",
+ "pages": 38,
+ "chunks": 481,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级电子信息工程专业培养方案",
+   "label": "电子信息工程专业",
+   "page_start": 2,
+   "page_end": 12,
+   "chunks": 147,
+   "chars": 17972,
+   "checks": {
+    "requirements": 11,
+    "courses": 115,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 2,
+   "name": "杭州电子科技大学2025级电子科学与技术专业培养方案",
+   "label": "电子科学与技术专业",
+   "page_start": 13,
+   "page_end": 22,
+   "chunks": 143,
+   "chars": 17650,
+   "checks": {
+    "requirements": 11,
+    "courses": 110,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：大学英语",
+     "课程：大学计算机基础",
+     "课程：传感器原理与应用",
+     "课程：现代经济管理基础",
+     "课程：工程认识实习"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 3,
+   "name": "杭州电子科技大学2025级集成电路设计与集成系统专业培养方案",
+   "label": "集成电路设计与集成系统专业",
+   "page_start": 23,
+   "page_end": 32,
+   "chunks": 137,
+   "chars": 17827,
+   "checks": {
+    "requirements": 11,
+    "courses": 105,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：大学英语",
+     "课程：C语言程序设计",
+     "课程：数字系统综合设计"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 4,
+   "name": "杭州电子科技大学2025级电子信息工程专业(第二学士学位)培养方案",
+   "label": "电子信息工程专业(第二学士学位)",
+   "page_start": 33,
+   "page_end": 38,
+   "chunks": 54,
+   "chars": 5962,
+   "checks": {
+    "requirements": 12,
+    "courses": 30,
+    "relation_max_mark": 12,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  }
+ ],
+ "errors": []
+}

@@ -105,16 +105,18 @@ def test_user_app_has_no_admin_roles():
 
 
 def test_identity_routing():
+    # 学院培养方案按注册表 kind=college-plan 动态取：加院不改这条测试
+    college_ids = [i['id'] for i in libraries.libraries() if i.get('kind') == 'college-plan']
     assert [i['id'] for i in libraries.for_identity('guest')] == ['public-guide', 'visitor-guide']
     assert [i['id'] for i in libraries.for_identity('student')] == \
-        ['public-guide', 'student-handbook', 'computer-major-plans']
+        ['public-guide', 'student-handbook'] + college_ids
     assert [i['id'] for i in libraries.for_identity('teacher')] == \
-        ['public-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']
+        ['public-guide', 'student-handbook'] + college_ids + ['staff-handbook']
     assert [i['id'] for i in libraries.for_identity('staff')] == \
-        ['public-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']
-    # 国家教育法规、学生手册、计算机学院培养方案、访客系统都已接入检索；教职工手册内容待补
+        ['public-guide', 'student-handbook'] + college_ids + ['staff-handbook']
+    # 国家教育法规、学生手册、各学院培养方案、访客系统都已接入检索；教职工手册内容待补
     assert [i['id'] for i in libraries.searchable_for('student')] == \
-        ['public-guide', 'student-handbook', 'computer-major-plans']
+        ['public-guide', 'student-handbook'] + college_ids
     assert [i['id'] for i in libraries.searchable_for('guest')] == ['public-guide', 'visitor-guide']
     assert [i['id'] for i in libraries.pending_for('teacher')] == ['staff-handbook']
     # 访客系统只给游客：在校身份看不到它；游客的两个库都已接入检索，没有待补库
@@ -141,7 +143,17 @@ def test_chunk_owner():
     for kb_id in owner.values():
         counts[kb_id] = counts.get(kb_id, 0) + 1
     assert counts == {'public-guide': 119, 'student-handbook': 467, 'visitor-guide': 9,
-                      'computer-major-plans': 433}, counts
+                      'computer-major-plans': 433,
+                      **{i['id']: counts[i['id']] for i in libraries.libraries()
+                         if i.get('kind') == 'college-plan' and i['id'] != 'computer-major-plans'}}, counts
+    # 每个学院库的块数必须等于它声明的语料文件行数（注册表与语料不同步是最难排查的故障）
+    for item in libraries.libraries():
+        if item.get('kind') != 'college-plan':
+            continue
+        path = os.path.join(KB_DIR, item['chunks_path'])
+        with open(path, encoding='utf-8') as f:
+            n = sum(1 for line in f if line.strip())
+        assert counts.get(item['id']) == n, item['id']
 
 
 def test_filter_hits():
@@ -183,9 +195,10 @@ def test_guest_is_refused_when_only_restricted_chunks_match():
 def test_student_answer_carries_library():
     resp = ask('宿舍几点熄灯', 'student', FakeRetriever(load(), ids=[DORM, LAW]))
     assert resp['behavior'] in ('answer', 'answer_with_caveat')
-    # 学生同时检索国家教育法规、学生手册与计算机学院培养方案；每条引用各自标明出自哪个库
+    # 学生同时检索国家教育法规、学生手册与各学院培养方案；每条引用各自标明出自哪个库
     assert [kb['id'] for kb in resp['knowledge_bases']] == \
-        ['public-guide', 'student-handbook', 'computer-major-plans']
+        ['public-guide', 'student-handbook'] + \
+        [i['id'] for i in libraries.libraries() if i.get('kind') == 'college-plan']
     assert [c['kb']['id'] for c in resp['citations']] == ['student-handbook', 'public-guide']
     assert resp['citations'], '正常作答必须带引用'
     citation = resp['citations'][0]
@@ -206,7 +219,8 @@ def test_teacher_pending_library_stays_in_diagnostics():
         assert resp['behavior'] == behavior
         assert resp['kb_pending'] == ['教职工手册']
         assert [kb['id'] for kb in resp['knowledge_bases']] == \
-            ['public-guide', 'student-handbook', 'computer-major-plans']
+            ['public-guide', 'student-handbook'] + \
+            [i['id'] for i in libraries.libraries() if i.get('kind') == 'college-plan']
         assert '教职工手册' not in resp['answer']
         assert not any(term in resp['answer'] for term in ('待补', '尚未接入', '索引'))
         assert [c['chunk_id'] for c in resp['citations']] == ([DORM] if behavior == 'answer' else [])

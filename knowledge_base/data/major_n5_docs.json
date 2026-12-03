@@ -1,0 +1,157 @@
+{
+ "source": "5-自动化学院.pdf",
+ "college": "自动化学院",
+ "pages": 61,
+ "chunks": 763,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级自动化专业培养方案",
+   "label": "自动化专业",
+   "page_start": 2,
+   "page_end": 13,
+   "chunks": 154,
+   "chars": 17516,
+   "checks": {
+    "requirements": 11,
+    "courses": 119,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：国际安全教育",
+     "课程：大学生心理健康教育1-2",
+     "课程：体育1-4",
+     "课程：大学英语/日语类模块课",
+     "课程：高等数学A1-A2",
+     "课程：大学物理1-2",
+     "课程：工程项目管理与知识产权保护",
+     "课程：信号分析与处理II",
+     "课程：机器学习II",
+     "课程：大学物理实验A1-A2",
+     "课程：控制高级实验"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 2,
+   "name": "杭州电子科技大学2025级自动化专业（新工科实验班）培养方案",
+   "label": "自动化专业（新工科实验班）",
+   "page_start": 14,
+   "page_end": 23,
+   "chunks": 140,
+   "chars": 16761,
+   "checks": {
+    "requirements": 11,
+    "courses": 109,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：国际安全教育",
+     "课程：大学生心理健康教育1-2",
+     "课程：体育1-4",
+     "课程：大学英语/日语类模块课",
+     "课程：高等数学A1-A2",
+     "课程：大学物理1-2",
+     "课程：工程项目管理与知识产权保护",
+     "课程：信号分析与处理II",
+     "课程：机器学习II",
+     "课程：大学物理实验A1-A2",
+     "课程：智能无人系统创新实践1-4"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 3,
+   "name": "杭州电子科技大学2025级电气工程及其自动化专业培养方案",
+   "label": "电气工程及其自动化专业",
+   "page_start": 24,
+   "page_end": 36,
+   "chunks": 152,
+   "chars": 19440,
+   "checks": {
+    "requirements": 11,
+    "courses": 113,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：高等数学A1-A2",
+     "课程：大学物理B1-B2",
+     "课程：英语基础班/提高班/英才班",
+     "课程：大学生心理健康教育1-2",
+     "课程：体育1-4",
+     "课程：工程项目管理与知识产权保护",
+     "课程：信号分析与处理I",
+     "课程：电力电子技术I",
+     "课程：专业方向课程设计(电气工程/电力系统)",
+     "课程：综合课程设计(电力电子/新能源发电)"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 4,
+   "name": "杭州电子科技大学2025级智能科学与技术专业培养方案",
+   "label": "智能科学与技术专业",
+   "page_start": 37,
+   "page_end": 46,
+   "chunks": 130,
+   "chars": 14956,
+   "checks": {
+    "requirements": 11,
+    "courses": 99,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：高等数学A1-A2",
+     "课程：大学物理B1-B2",
+     "课程：大学英语/日语类模块",
+     "课程：大学生心理健康教育1-2",
+     "课程：体育1-4"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 5,
+   "name": "杭州电子科技大学2025级人工智能专业培养方案",
+   "label": "人工智能专业",
+   "page_start": 47,
+   "page_end": 55,
+   "chunks": 127,
+   "chars": 15279,
+   "checks": {
+    "requirements": 11,
+    "courses": 100,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：高等数学A1-A2",
+     "课程：大学物理B1-B2",
+     "课程：英语基础班/提高班/英才班",
+     "课程：大学生职业发展与就业指导1-2",
+     "课程：大学生心理健康教育1-2",
+     "课程：体育1-4",
+     "课程：认识实习"
+    ],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 6,
+   "name": "杭州电子科技大学2025自动化（第二学士学位）专业培养方案",
+   "label": "杭州电子科技大学2025自动化（第二学士学位）专业",
+   "page_start": 56,
+   "page_end": 61,
+   "chunks": 60,
+   "chars": 7987,
+   "checks": {
+    "requirements": 11,
+    "courses": 39,
+    "relation_max_mark": 11,
+    "missing_credit_or_term": [
+     "课程：信号分析与处理II",
+     "课程：机器学习II"
+    ],
+    "needs_review": []
+   }
+  }
+ ],
+ "errors": []
+}

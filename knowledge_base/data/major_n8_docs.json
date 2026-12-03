@@ -1,0 +1,41 @@
+{
+ "source": "8-外国语学院.pdf",
+ "college": "外国语学院",
+ "pages": 23,
+ "chunks": 277,
+ "docs": [
+  {
+   "index": 1,
+   "name": "杭州电子科技大学2025级英语专业培养方案",
+   "label": "英语专业",
+   "page_start": 2,
+   "page_end": 12,
+   "chunks": 155,
+   "chars": 17522,
+   "checks": {
+    "requirements": 10,
+    "courses": 118,
+    "relation_max_mark": 0,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  },
+  {
+   "index": 2,
+   "name": "杭州电子科技大学2025级德语专业培养方案",
+   "label": "德语专业",
+   "page_start": 13,
+   "page_end": 23,
+   "chunks": 122,
+   "chars": 13375,
+   "checks": {
+    "requirements": 10,
+    "courses": 86,
+    "relation_max_mark": 0,
+    "missing_credit_or_term": [],
+    "needs_review": []
+   }
+  }
+ ],
+ "errors": []
+}
