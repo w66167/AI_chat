@@ -11,9 +11,9 @@
     <view class="section">
       <view class="section-head"><text class="section-title">选择身份</text></view>
       <view class="panel">
-        <button class="row role-row {{item.identityType === selectedRole ? 'role-active' : ''}}"
+        <view class="row role-row {{item.identityType === selectedRole ? 'role-active' : ''}} {{busy || resuming ? 'is-disabled' : ''}}"
           wx:for="{{roles}}" wx:key="identityType" data-identity="{{item.identityType}}"
-          bindtap="chooseRole" disabled="{{busy || resuming}}">
+          hover-class="{{busy || resuming ? 'none' : 'role-hover'}}" bindtap="chooseRole">
           <view class="role-avatar">{{item.avatar}}</view>
           <view class="row-main">
             <view class="role-head">
@@ -22,7 +22,7 @@
             </view>
             <view class="row-desc">{{item.description}}</view>
           </view>
-        </button>
+        </view>
       </view>
     </view>
 
@@ -35,9 +35,9 @@
       <view class="code-hint">后端未配置教师口令时，可直接登录。</view>
     </view>
 
-    <button class="btn btn-primary login-submit" bindtap="submit" disabled="{{busy || resuming}}">
+    <view class="btn btn-primary login-submit {{busy || resuming ? 'is-disabled' : ''}}" hover-class="{{busy || resuming ? 'none' : 'btn-hover'}}" bindtap="submit">
       {{resuming ? '正在核对登录状态…' : (busy ? '正在登录…' : '登录')}}
-    </button>
+    </view>
     <view class="login-note">开发模式下，服务端按设备发放本地账号；身份由服务端按令牌认定。</view>
   </view>
 </view>
