@@ -3,7 +3,7 @@
   <view class="ask-title">制度怎么规定的，问一句就知道。</view>
   <view class="ask-box">
     <input class="ask-input" value="{{draft}}" placeholder="{{questionPlaceholder}}" placeholder-class="ask-placeholder" maxlength="300" confirm-type="send" bindinput="draftChange" bindconfirm="submit"/>
-    <button class="ask-send" bindtap="submit">提问</button>
+    <view class="ask-send" hover-class="ask-send-hover" bindtap="submit">提问</view>
   </view>
   <view class="ask-foot">回答依据《学生手册》2017 年 9 月版，每条都附出处和页码。</view>
 </view>
