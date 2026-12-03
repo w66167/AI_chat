@@ -23,7 +23,7 @@ knowledge_base/
     libraries.json           知识库注册表：身份 → 可访问哪些知识库（唯一数据源）
     handbook_pages.json      206 页清洗后文本（含页脚页码）
     handbook_fulltext.txt    带页码标记的全文，供人工校对
-    handbook_docs.json       28 篇文件清单：起止页、章数、条数、字数
+    handbook_docs.json       28 篇文件清单：起止页、章数、条数、字数（浏览侧已改为直接从切块汇总，不再依赖这份清单）
     handbook_chunks.jsonl    586 个 RAG 切块（文档/章/节/条/页码/原文）
     handbook_qa.json         30 条问答条目（含出处与审核状态）
     handbook.js              handbook_qa.json 的小程序版本
@@ -436,8 +436,10 @@ node ..\backend\tests\smoke_miniprogram.js      # 需要 Node，脚本会自己�
 - **再来新的年级**：现在是 2025 级一份。再进 2024/2026 级时，把每个年级做成一个
   doc_index，并在 `article` 里带年级，否则同名课程/同名毕业要求会互相干扰
   （现在的专业名就是为这个准备的）。
-- **进入手册浏览**：`/v1/handbook/*` 只读 `handbook_chunks.jsonl` + `handbook_docs.json`，
-  所以培养方案的条文不在「手册浏览」目录里——但**问答引用点进去能看到原文**
-  （`/v1/handbook/article` 按 chunk_id 取，不依赖那份 docs 清单）。
-  要在浏览里也出现，需要在 `handbook_docs.json` 补条目并给 `handbook.py` 的
-  `CATEGORIES` 加一条，同时改 `test_service.py` 的目录条数断言。
+- **进入手册浏览**：已接入。`/v1/handbook/*` 现在是注册表驱动的：按 `libraries.json` 里
+  各知识库声明的 `chunks_path`（及 `doc_index` 范围）装载全部语料，目录、条文搜索、
+  原文阅读都从语料自动生成，培养方案已在浏览目录里（分类「培养方案」）。
+  浏览分类由知识库的 `browse_category`（整库一类）或 `browse_categories`
+  （按 `doc_indexes` 细分，顺序即目录顺序）声明，都不写时用知识库名作分类。
+  **再来新资料**：语料切块 + 注册表登记 + 重建检索索引即可，浏览页自动收录，
+  不需要改 `handbook.py`；文件以（知识库, doc_index）定位，不同语料的编号互不干扰。

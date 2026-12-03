@@ -100,7 +100,7 @@ API 已启动：http://127.0.0.1:8000   接口说明 /docs
 | POST | `/v1/feedback` | 反馈，追加写入 `data/feedback.jsonl` |
 | GET | `/v1/suggestions` | 示例问题（按身份，保证答得出来） |
 | GET | `/v1/handbook/catalog` | 手册目录：按事项分类的文件清单 |
-| GET | `/v1/handbook/doc?index=26` | 一份文件的条文列表，按章分组 |
+| GET | `/v1/handbook/doc?kb=student-handbook&index=26` | 一份文件的条文列表，按章分组（文件按知识库 + doc_index 定位） |
 | GET | `/v1/handbook/article?id=hb-510` | 一条条文原文，带上一条 / 下一条 |
 | GET | `/v1/handbook/search?q=补考` | 条文关键词搜索 |
 | GET | `/v1/history` | 我的提问记录（需绑定在校身份） |

@@ -1,0 +1,8 @@
+..................................................                       [100%]
+============================== warnings summary ===============================
+backend/tests/test_service.py::test_http_end_to_end
+  C:\Users\wang\PycharmProjects\AI_chat\backend\app\server.py:281: PydanticDeprecatedSince20: The `dict` method is deprecated; use `model_dump` instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    record = req.dict() if hasattr(req, 'dict') else req.model_dump()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+50 passed, 1 warning in 5.13s

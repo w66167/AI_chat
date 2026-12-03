@@ -143,7 +143,7 @@ async function run() {
   assert.equal(store.token(), '');
   assert.equal(requests.length, 0, '启动不能静默登录');
   for (const [name, options] of [['home'], ['chat'], ['handbook'], ['mine'],
-    ['doc', { index: '26' }], ['article', { id: 'hb-510' }], ['history']]) {
+    ['doc', { index: '26', kb: 'student-handbook' }], ['article', { id: 'hb-510' }], ['history']]) {
     const navBefore = ui.nav.length;
     const page = mount(name, options);
     if (page.onShow) page.onShow();
@@ -177,7 +177,7 @@ async function run() {
   assert.equal(loginRequests(), 1);
   console.log('PASS 登录页明确选择游客后，认证和身份绑定成功才进入首页');
 
-  // 2. 首页（游客）：示例问题来自后端，只列国家法规，提示还有 25 份文件要绑定身份
+  // 2. 首页（游客）：示例问题来自后端，只列国家法规与访客系统，提示还有 28 份文件要绑定身份
   const home = mount('home');
   home.onShow();
   await until(() => !home.data.loading, '首页加载');
@@ -187,12 +187,12 @@ async function run() {
   assert.ok(home.data.libraryNames.includes('国家教育法规'));
   assert.ok(home.data.libraryNames.includes('访客系统'), '游客的访客系统知识库也应正确展示');
   assert.deepEqual(home.data.categories, [{ name: '国家法规', count: 3 }, { name: '访客服务', count: 1 }]);
-  assert.equal(home.data.hidden, 25);
+  assert.equal(home.data.hidden, 28);
   assert.ok(home.data.questions.length >= 3);
   const guestQuestions = home.data.questions.slice();
   assert.equal(home.data.suggestionsTitle, '游客常问');
   assert.ok(home.data.questionPlaceholder.includes(guestQuestions[0]));
-  console.log('PASS 首页（游客）：可查国家教育法规 3 份与访客系统 1 份，另有 25 份校内规章提示绑定身份');
+  console.log('PASS 首页（游客）：可查国家教育法规 3 份与访客系统 1 份，另有 28 份校内文件提示绑定身份');
 
   // 3. 游客问校内规章 → 没有依据；问国家法规 → 作答并带出处
   const chat = mount('chat');
@@ -313,34 +313,46 @@ async function run() {
   assert.equal(chat.data.messages[3].feedback, 'resolved');
   console.log('PASS 问答：补考问题命中学籍规定第二十二条；代办请求被拒并给途径；只说「奖学金」时先澄清；反馈已记录');
 
-  // 8. 手册：目录 28 份 7 类、从首页带分类、搜索、打开文件
+  // 8. 知识库：目录 31 份 8 类（含培养方案）、从首页带分类、搜索、打开文件
   const handbook = mount('handbook');
   app.pendingCategory = '校园生活';
   handbook.onShow();
   await until(() => !handbook.data.loading, '手册目录');
-  assert.equal(handbook.data.visible, 28);
+  assert.equal(handbook.data.visible, 31);
   assert.equal(handbook.data.hidden, 0);
-  assert.equal(handbook.data.categories.length, 8);
+  assert.equal(handbook.data.categories.length, 9);
   assert.equal(handbook.data.category, '校园生活');
   handbook.keywordChange(typed('熄灯'));
   handbook.search();
   await until(() => handbook.data.searched === '熄灯', '条文搜索');
   assert.equal(handbook.data.results[0].id, 'hb-510');
-  handbook.keywordChange(typed('量子纠缠'));
+  handbook.keywordChange(typed('毕业要求'));
   handbook.search();
-  await until(() => handbook.data.searched === '量子纠缠', '无结果搜索');
+  await until(() => handbook.data.searched === '毕业要求', '培养方案搜索');
+  assert.ok(handbook.data.results.some((r) => r.doc.includes('培养方案')), '条文搜索应覆盖培养方案语料');
+  handbook.keywordChange(typed('魔法城堡'));
+  handbook.search();
+  await until(() => handbook.data.searched === '魔法城堡', '无结果搜索');
   assert.equal(handbook.data.results.length, 0);
   handbook.askInstead();
-  assert.equal(app.pendingQuestion, '量子纠缠');
+  assert.equal(app.pendingQuestion, '魔法城堡');
   app.pendingQuestion = '';
   handbook.clearSearch();
-  handbook.openDoc(tap({ index: 26 }));
-  assert.equal(ui.nav.pop(), '/pages/doc/doc?index=26');
-  const doc = mount('doc', { index: '26' });
+  handbook.openDoc(tap({ index: 26, kb: 'student-handbook' }));
+  assert.equal(ui.nav.pop(), '/pages/doc/doc?kb=student-handbook&index=26');
+  const doc = mount('doc', { index: '26', kb: 'student-handbook' });
   await until(() => !doc.data.loading, '文件页');
   assert.equal(doc.data.doc.name, '杭州电子科技大学学生住宿管理规定');
   assert.equal(doc.data.chapters.reduce((n, c) => n + c.articles.length, 0), 52);
-  console.log('PASS 手册：28 份文件分 7 类、按分类进入、搜索「熄灯」命中第二十二条、搜不到时可转去问答、打开文件看 52 条');
+  // 培养方案与手册的 doc_index 重号（都从 1 起），按 kb 定位不能串库
+  handbook.openDoc(tap({ index: 1, kb: 'computer-major-plans' }));
+  assert.equal(ui.nav.pop(), '/pages/doc/doc?kb=computer-major-plans&index=1');
+  const plan = mount('doc', { index: '1', kb: 'computer-major-plans' });
+  await until(() => !plan.data.loading, '培养方案文件页');
+  assert.equal(plan.data.doc.kb_id, 'computer-major-plans');
+  assert.ok(plan.data.doc.name.includes('计算机科学与技术'));
+  assert.ok(plan.data.chapters.reduce((n, c) => n + c.articles.length, 0) > 0);
+  console.log('PASS 知识库：31 份文件分 8 类、按分类进入、搜索命中手册与培养方案、搜不到时可转去问答、两类文件都能打开');
 
   // 9. 提问记录：服务端保存，能展开、再问、清空
   const history = mount('history');

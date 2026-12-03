@@ -120,9 +120,10 @@ def test_generated_answer_replaces_excerpt():
     resp = ask('宿舍几点熄灯', generate=gen)
     assert resp['answer_mode'] == 'generated' and resp['model'] == 'fake'
     assert resp['answer'] == '周日到周四 22:50 自主熄灯。'
-    # 引用只留模型实际用到的那条；候选给了 5 条（比展示的前 3 名多，召回更高）
+    # 引用只留模型实际用到的那条；候选条数取配置（llm.passages，默认 5，比展示的前 3 名多，召回更高）
     assert [c['chunk_id'] for c in resp['citations']] == [DORM]
-    assert len(seen['passages']) == 5 and seen['passages'][0]['id'] == DORM
+    expected = max(CFG.kb['retrieval']['top_k'], int((CFG.get('llm') or {}).get('passages', 5)))
+    assert len(seen['passages']) == expected and seen['passages'][0]['id'] == DORM
     assert resp['suggestions'] == ['晚归了怎么办？']
     assert resp['degraded'] is False
 
@@ -145,10 +146,61 @@ def test_generation_failure_degrades_to_excerpt():
 
 def test_followup_passes_previous_question_to_model():
     seen = {}
-    gen = fake_generate({'answerable': True, 'answer': '晚归要登记。', 'cited': [DORM],
+    gen = fake_generate({'answerable': True, 'answer': '周末也按公寓统一作息。', 'cited': [DORM],
                          'followups': [], 'model': 'fake'}, seen=seen)
-    ask('晚归了怎么办', generate=gen, history_turns=[{'question': '宿舍几点熄灯'}])
+    ask('周末也这样吗？', generate=gen, history_turns=[{'question': '宿舍几点熄灯'}])
     assert seen['previous'] == '宿舍几点熄灯'
+    assert DORM in [p['id'] for p in seen['passages']]
+
+
+def test_unrelated_second_question_not_answered_with_previous_topic():
+    # 上一轮「宿舍几点熄灯」，这一轮「图书馆几点开门」是无关新话题：
+    # 不能拼接上一轮，否则上一问的高权重关键词会把回答带偏成宿舍熄灯（hb-510）。
+    resp = ask('图书馆几点开门', history_turns=[{'question': '宿舍几点熄灯'}])
+    assert resp['behavior'] == 'refuse_noanswer'
+    assert DORM not in [c['chunk_id'] for c in resp['citations']]
+
+
+def test_unrelated_question_does_not_pass_previous_to_model():
+    seen = {}
+    gen = fake_generate({'answerable': True, 'answer': '看奖学金评审办法。', 'cited': ['hb-404'],
+                         'followups': [], 'model': 'fake'}, seen=seen)
+    ask('奖学金怎么评', generate=gen, history_turns=[{'question': '宿舍几点熄灯'}])
+    assert seen['previous'] == ''                       # 不把上一轮交给生成层
+    assert DORM not in [p['id'] for p in seen['passages']]   # 检索候选里也没有上一问的条文
+
+
+def test_followup_detection():
+    from app.answer import _is_followup
+    # 承接标志词：这一问依赖上一轮
+    assert _is_followup('周末也这样吗？', '学生公寓的熄灯和开关门时间是怎么规定的？')
+    assert _is_followup('那请两周的话找谁批？', '学生请假一周以上由谁批准？')
+    # 话题延续：与上一问共享实词「缓考」
+    assert _is_followup('缓考没过怎么办？', '考试冲突能申请缓考吗？')
+    # 新话题：无标志词、无共享实词 → 独立检索
+    assert not _is_followup('毕业证怎么拿', '宿舍几点熄灯')
+    assert not _is_followup('医保怎么报销', '宿舍几点熄灯')
+    assert not _is_followup('图书馆几点开门', '宿舍几点熄灯')   # 「几点」是功能词，不算共享话题
+    # 共享的只是通用办事词（申请/流程/条件/报名/办理）→ 仍是新话题，不能拼接上一问
+    assert not _is_followup('奖学金怎么申请', '宿舍怎么申请调宿')
+    assert not _is_followup('医保报销流程是什么', '请假流程是什么')
+    assert not _is_followup('转专业有什么条件', '休学有什么条件')
+    assert not _is_followup('补考怎么报名', '缓考怎么报名')
+    assert not _is_followup('火车票优惠怎么办理', '医保怎么办理')
+    # 话题延续不受影响：共享的是有区分度的话题词
+    assert _is_followup('补考及格了成绩怎么记？', '必修课程考核不及格可以补考几次？')
+    assert _is_followup('超过2个学分的部分怎么算？', '创新与拓展学分在成绩系统中如何记载？')
+
+
+def test_unrelated_question_sharing_generic_words_is_independent():
+    """实测缺陷：第二问与第一问无关，但共享「申请」这类通用词就被拼上上一问，
+    回答变成在答第一问。通用词不算话题延续，检索与生成层都不带上一轮。"""
+    seen = {}
+    gen = fake_generate({'answerable': True, 'answer': '看奖学金评审办法。', 'cited': ['hb-404'],
+                         'followups': [], 'model': 'fake'}, seen=seen)
+    ask('奖学金怎么申请', generate=gen, history_turns=[{'question': '宿舍怎么申请调宿'}])
+    assert seen['previous'] == ''
+    assert DORM not in [p['id'] for p in seen['passages']]
 
 
 def test_generation_never_runs_for_guest_on_restricted_content():
@@ -343,21 +395,41 @@ def test_wechat_mode_requires_code():
 
 def test_catalog_by_identity():
     guest, student = handbook.catalog('guest'), handbook.catalog('student')
-    assert (guest['visible'], guest['hidden'], guest['total']) == (4, 25, 29)
+    # 手册 29 份 + 16 院培养方案；游客只看到国家法规 3 份 + 访客 1 份。
+    # 总数不写死：加院/加文件时目录随之增长，断言只锁「身份可见性」这条规则。
+    total = guest['total']
+    assert (guest['visible'], guest['hidden'], guest['total']) == (4, total - 4, total)
     assert [g['category'] for g in guest['groups']] == ['国家法规', '访客服务']
-    assert (student['visible'], student['hidden']) == (28, 0)
-    assert len(student['groups']) == 7
-    indexes = sorted(d['index'] for g in student['groups'] for d in g['docs'])
-    assert indexes == list(range(1, 29)), '28 份文件每份都要归到某个分类'
+    visitor_docs = len(libraries.library('visitor-guide')['documents'])
+    assert student['total'] == total                  # total 含全部文件
+    assert (student['visible'], student['hidden']) == (total - visitor_docs, 0)
+    assert len(student['groups']) == 8
+    docs = [d for g in student['groups'] for d in g['docs']]
+    handbook_indexes = sorted(d['index'] for d in docs if d['kb_id'] != 'computer-major-plans'
+                              and not d['kb_id'].startswith('major-n'))
+    assert handbook_indexes == list(range(1, 29)), '手册 28 份文件每份都要归到某个分类'
+    plans = [d for d in docs if d['kb_id'] == 'computer-major-plans' or d['kb_id'].startswith('major-n')]
+    assert sorted(d['index'] for d in plans if d['kb_id'] == 'computer-major-plans') == [1, 2, 3]
+    assert all(d['category'] == '培养方案' for d in plans)
+    for kb_id in {d['kb_id'] for d in plans}:
+        idx = sorted(d['index'] for d in plans if d['kb_id'] == kb_id)
+        assert idx == list(range(1, len(idx) + 1)), kb_id
 
 
 def test_document_and_article_respect_identity():
-    assert handbook.document('guest', 26) is None            # 住宿规定：游客不可见
-    assert handbook.document('guest', 999) is None           # 不存在的文件：同样的回答
-    doc = handbook.document('student', 26)
+    assert handbook.document('guest', 'student-handbook', 26) is None   # 住宿规定：游客不可见
+    assert handbook.document('guest', 'student-handbook', 999) is None  # 不存在的文件：同样的回答
+    doc = handbook.document('student', 'student-handbook', 26)
     assert doc['doc']['name'] == '杭州电子科技大学学生住宿管理规定'
     assert sum(len(c['articles']) for c in doc['chapters']) == 52
-    assert handbook.document('guest', 1)['doc']['kb_id'] == 'public-guide'
+    assert handbook.document('guest', 'public-guide', 1)['doc']['kb_id'] == 'public-guide'
+    # 文件按 (知识库, doc_index) 定位：培养方案的 doc_index 也从 1 编号，不能和手册串库
+    assert handbook.document('student', 'student-handbook', 1) is None
+    assert handbook.document('guest', 'computer-major-plans', 1) is None
+    plan = handbook.document('student', 'computer-major-plans', 1)
+    assert plan['doc']['kb_id'] == 'computer-major-plans'
+    assert plan['doc']['name'] == '杭州电子科技大学2025级计算机科学与技术专业培养方案'
+    assert sum(len(c['articles']) for c in plan['chapters']) == plan['doc']['chunks']
 
     assert handbook.article('guest', DORM) is None
     art = handbook.article('student', DORM)
@@ -365,6 +437,10 @@ def test_document_and_article_respect_identity():
     assert art['kb']['id'] == 'student-handbook' and '熄灯' in art['text']
     assert art['prev']['id'] == 'hb-509' and art['next']['id'] == 'hb-511'
     assert handbook.article('student', 'hb-999') is None
+    # 培养方案的条文同样能看原文（问答引用点进来的就是这条路）
+    plan_art = handbook.article('student', 'hb-1087')
+    assert plan_art['kb']['id'] == 'computer-major-plans' and plan_art['category'] == '培养方案'
+    assert handbook.article('guest', 'hb-1087') is None
     # 一份文件的第一条没有「上一条」，不会翻到别的文件里去
     first = handbook.article('student', doc['chapters'][0]['articles'][0]['id'])
     assert first['prev'] is None
@@ -489,8 +565,10 @@ def test_http_end_to_end():
         assert r['identity_type'] == 'student' and r['citations'][0]['chunk_id'] == DORM
         code, art = c.call('/v1/handbook/article?id=' + r['citations'][0]['chunk_id'])
         assert code == 200 and art['article'] == '第二十二条'  # 回答里的引用都能点进原文
-        assert c.call('/v1/handbook/catalog')[1]['visible'] == 28
-        assert c.call('/v1/handbook/doc?index=26')[1]['doc']['chunks'] == 52
+        cat = c.call('/v1/handbook/catalog')[1]
+        assert cat['visible'] == cat['total'] - 1   # 学生可见数 = 总数 - 访客系统 1 份
+        assert c.call('/v1/handbook/doc?kb=student-handbook&index=26')[1]['doc']['chunks'] == 52
+        assert c.call('/v1/handbook/doc?kb=computer-major-plans&index=1')[1]['doc']['kb_id'] == 'computer-major-plans'
         assert c.call('/v1/handbook/search?q=%E7%86%84%E7%81%AF')[1]['items'][0]['id'] == DORM
         assert len(c.call('/v1/suggestions')[1]['questions']) == 8
 

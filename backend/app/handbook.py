@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
-"""手册浏览：目录、文件、条文原文与关键词搜索。
+"""知识库浏览：目录、文件、条文原文与关键词搜索。
 
 问答给的是「整理过的回答」，这里给的是「原文」。两者互为出口：
 回答里的每条引用都能点进条文原文，条文页也能回到问答继续问。
 
-可见范围和问答完全一致——都由 libraries 按身份决定：
-游客只能看到国家教育法规那三份文件，学生手册的校内规章要登录并绑定在校身份。
+可见范围和问答完全一致——都由 libraries 按身份决定。
+浏览数据是注册表驱动的：每个知识库在 libraries.json 里用 chunks_path 声明自己的语料，
+目录、搜索、原文全部从这些语料生成。新增知识库只要登记注册表并备好语料，
+不需要改这个文件。浏览分类由知识库的 browse_category / browse_categories 声明，
+都不写时用知识库名作分类。
 """
 import json
 import os
@@ -13,19 +16,6 @@ import re
 
 from . import libraries, qa
 from .config import KB_DIR
-
-# 知识库 29 份文件的分类（按 handbook_docs.json 的 index）。手册目录本身没有分类，
-# 这里按事项归并，方便在手机上找。
-CATEGORIES = [
-    ('国家法规', [1, 2, 3]),
-    ('学籍与成绩', [4, 5, 6, 7, 13, 14]),
-    ('毕业与学位', [8, 16]),
-    ('纪律与申诉', [9, 10, 11, 12, 18]),
-    ('课外与学分', [15, 17, 28]),
-    ('奖励与资助', [20, 21, 22, 23, 24, 25]),
-    ('校园生活', [19, 26, 27]),
-    ('访客服务', [29]),
-]
 
 # 游客能查的只有国家法规，问答条目（handbook_qa.json）都是校内规章，所以单独给几个问题。
 GUEST_QUESTIONS = ['对学校的处分不服可以申诉吗？', '学生在校期间受伤，学校要承担责任吗？',
@@ -38,23 +28,80 @@ TEACHER_QUESTION_IDS = ('hd-003', 'hd-010', 'hd-008', 'hd-022', 'hd-005',
 SUGGESTION_TITLES = {'guest': '游客常问', 'student': '学生常问',
                      'teacher': '教师、行政人员常问'}
 
-_state = {'chunks': None, 'docs': None, 'by_id': None, 'order': None, 'qa': None, 'bm25': None}
+_state = {'chunks': None, 'docs': None, 'plans': None, 'by_id': None, 'order': None, 'qa': None, 'bm25': None}
+
+
+def _browse_groups(kb):
+    """一个知识库的浏览分类：[(分类名, [doc_index, ...] 或 None), ...]。
+
+    browse_categories 按 doc_index 把库内文件细分（声明顺序即目录顺序）；
+    browse_category 整库归一个分类；None 表示库内全部文件。
+    """
+    groups = kb.get('browse_categories')
+    if groups:
+        return [(g['name'], list(g['doc_indexes'])) for g in groups]
+    return [(kb.get('browse_category') or kb['name'], None)]
 
 
 def _load():
-    if _state['chunks'] is None:
-        chunks = []
-        with open(os.path.join(KB_DIR, 'data', 'handbook_chunks.jsonl'), encoding='utf-8') as f:
-            for line in f:
-                line = line.strip()
-                if line:
-                    chunks.append(json.loads(line))
-        with open(os.path.join(KB_DIR, 'data', 'handbook_docs.json'), encoding='utf-8') as f:
-            docs = json.load(f)['docs']
-        _state['chunks'] = chunks
-        _state['docs'] = docs
-        _state['by_id'] = {c['id']: c for c in chunks}
-        _state['order'] = {c['id']: i for i, c in enumerate(chunks)}
+    """按注册表装载全部语料：文件清单直接从切块汇总，不再依赖单独的 docs 清单。
+
+    文件以 (知识库, doc_index) 定位——不同语料的 doc_index 各自从 1 编号，会重号。
+    """
+    if _state['chunks'] is not None:
+        return _state
+    chunks, docs, plans = [], {}, []
+    corpora = {}
+    for kb in libraries.libraries():
+        rel = kb.get('chunks_path')
+        if not rel:
+            continue
+        path = rel if os.path.isabs(rel) else os.path.join(KB_DIR, rel)
+        if not os.path.exists(path):
+            continue        # 语料还没补（例如教职工手册）：跳过，不影响其它库
+        if path not in corpora:
+            with open(path, encoding='utf-8') as f:
+                corpora[path] = [json.loads(line) for line in f if line.strip()]
+        span = kb.get('doc_index') or None
+        by_index = {}
+        for row in corpora[path]:
+            index = int(row.get('doc_index') or 0)
+            if span and not (span[0] <= index <= span[1]):
+                continue
+            c = dict(row, kb_id=kb['id'], doc_index=index)
+            chunks.append(c)
+            doc = by_index.get(index)
+            if doc is None:
+                doc = by_index[index] = {'kb_id': kb['id'], 'index': index, 'name': c['doc'],
+                                         'page_start': c['page_start'], 'page_end': c['page_end'],
+                                         'chunks': 0, 'articles': 0}
+            doc['page_start'] = min(doc['page_start'], c['page_start'])
+            doc['page_end'] = max(doc['page_end'], c['page_end'])
+            doc['chunks'] += 1
+            doc['articles'] += 1 if c.get('article') else 0
+        if not by_index:
+            continue
+        # 分类方案：按声明顺序取文件；没被声明覆盖的文件归入库名兜底分类，一份都不丢。
+        plan, used = [], set()
+        for name, indexes in _browse_groups(kb):
+            picked = ([by_index[i] for i in indexes if i in by_index] if indexes is not None
+                      else [by_index[i] for i in sorted(by_index)])
+            picked = [d for d in picked if d['index'] not in used]
+            used.update(d['index'] for d in picked)
+            if picked:
+                plan.append((name, picked))
+        leftover = [by_index[i] for i in sorted(by_index) if i not in used]
+        if leftover:
+            plan.append((kb.get('browse_category') or kb['name'], leftover))
+        for name, picked in plan:
+            for d in picked:
+                d['category'] = name
+                d['articles'] = d['articles'] or d['chunks']
+        docs.update({(kb['id'], d['index']): d for d in by_index.values()})
+        plans.append((kb['id'], plan))
+    _state.update(chunks=chunks, docs=docs, plans=plans,
+                  by_id={c['id']: c for c in chunks},
+                  order={c['id']: i for i, c in enumerate(chunks)})
     return _state
 
 
@@ -63,27 +110,8 @@ def _qa_entries():
     return qa.registry()
 
 
-def category_of(doc_index):
-    for name, indexes in CATEGORIES:
-        if doc_index in indexes:
-            return name
-    return '其他'
-
-
 def _allowed(identity):
     return {item['id'] for item in libraries.for_identity(identity)}
-
-
-def _visible(chunk_id, allowed):
-    return libraries.kb_of_chunk(chunk_id) in allowed
-
-
-def _doc_kb(doc):
-    """文件属于哪个知识库：看它的第一条条文归谁。"""
-    for c in _load()['chunks']:
-        if c['doc_index'] == doc['index']:
-            return libraries.kb_of_chunk(c['id'])
-    return None
 
 
 def _needs_identity(kb_id):
@@ -97,36 +125,36 @@ def _needs_identity(kb_id):
     return bool(audience) and 'guest' not in audience
 
 
-def _doc_brief(doc, kb_id):
-    kb = libraries.library(kb_id) or {}
-    return {'index': doc['index'], 'name': doc['name'], 'category': category_of(doc['index']),
+def _doc_brief(doc):
+    kb = libraries.library(doc['kb_id']) or {}
+    return {'index': doc['index'], 'name': doc['name'], 'category': doc['category'],
             'page_start': doc['page_start'], 'page_end': doc['page_end'],
             'pages': doc['page_end'] - doc['page_start'] + 1,
-            'articles': doc.get('articles') or doc.get('chunks') or 0,
-            'chunks': doc.get('chunks') or 0,
-            'kb_id': kb_id or '', 'kb_name': kb.get('name', '')}
+            'articles': doc['articles'], 'chunks': doc['chunks'],
+            'kb_id': doc['kb_id'], 'kb_name': kb.get('name', '')}
 
 
 def catalog(identity):
     """目录：按分类分组的文件清单，只含当前身份能看的；另给出被隐藏的数量用于提示登录。"""
     allowed = _allowed(identity)
+    state = _load()
     groups, hidden = [], 0
-    docs = {d['index']: d for d in _load()['docs']}
-    for name, indexes in CATEGORIES:
-        items = []
-        for index in indexes:
-            doc = docs.get(index)
-            if not doc:
-                continue
-            kb_id = _doc_kb(doc)
-            if kb_id in allowed:
-                items.append(_doc_brief(doc, kb_id))
-            elif _needs_identity(kb_id):
-                hidden += 1
-        if items:
-            groups.append({'category': name, 'docs': items})
+    for kb_id, plan in state['plans']:
+        if kb_id not in allowed:
+            if _needs_identity(kb_id):
+                hidden += sum(len(picked) for _, picked in plan)
+            continue
+        for name, picked in plan:
+            briefs = [_doc_brief(d) for d in picked]
+            # 同名分类跨库合并：16 个学院都声明「培养方案」，目录里应是一组而不是 16 组
+            for g in groups:
+                if g['category'] == name:
+                    g['docs'].extend(briefs)
+                    break
+            else:
+                groups.append({'category': name, 'docs': briefs})
     return {'groups': groups, 'visible': sum(len(g['docs']) for g in groups), 'hidden': hidden,
-            'total': len(docs)}
+            'total': len(state['docs'])}
 
 
 def _article_brief(c, full=False):
@@ -141,45 +169,46 @@ def _article_brief(c, full=False):
     return out
 
 
-def document(identity, index):
-    """一份文件的全部条文（预览），按章分组。无权查看或不存在都返回 None——不区分两者，
-    避免透露受限文件是否存在。"""
+def document(identity, kb_id, index):
+    """一份文件的全部条文（预览），按章分组。文件以 (知识库, doc_index) 定位。
+    无权查看或不存在都返回 None——不区分两者，避免透露受限文件是否存在。"""
     state = _load()
-    doc = next((d for d in state['docs'] if d['index'] == index), None)
-    if not doc:
-        return None
-    kb_id = _doc_kb(doc)
-    if kb_id not in _allowed(identity):
+    doc = state['docs'].get((kb_id, index))
+    if not doc or kb_id not in _allowed(identity):
         return None
     chapters, current = [], None
     for c in state['chunks']:
-        if c['doc_index'] != index:
+        if c['kb_id'] != kb_id or c['doc_index'] != index:
             continue
         title = c.get('chapter') or ''
         if current is None or current['chapter'] != title:
             current = {'chapter': title, 'articles': []}
             chapters.append(current)
         current['articles'].append(_article_brief(c))
-    return {'doc': _doc_brief(doc, kb_id), 'chapters': chapters}
+    return {'doc': _doc_brief(doc), 'chapters': chapters}
 
 
 def article(identity, chunk_id):
     state = _load()
     c = state['by_id'].get(chunk_id)
-    if not c or not _visible(chunk_id, _allowed(identity)):
+    if not c or c['kb_id'] not in _allowed(identity):
         return None
     out = _article_brief(c, full=True)
-    kb_id = libraries.kb_of_chunk(chunk_id)
+    kb_id = c['kb_id']
     kb = libraries.library(kb_id) or {}
     out.update({'doc': c['doc'], 'doc_index': c['doc_index'], 'source': c['source'],
-                'category': category_of(c['doc_index']),
+                'category': state['docs'][(kb_id, c['doc_index'])]['category'],
                 'kb': libraries.citation_kb(kb_id), 'scope': kb.get('scope_text', ''),
                 'needs_review': bool(c.get('needs_review'))})
     # 上一条 / 下一条：只在同一份文件内翻
     i = state['order'][chunk_id]
     chunks = state['chunks']
-    prev_c = chunks[i - 1] if i > 0 and chunks[i - 1]['doc_index'] == c['doc_index'] else None
-    next_c = chunks[i + 1] if i + 1 < len(chunks) and chunks[i + 1]['doc_index'] == c['doc_index'] else None
+
+    def same_doc(other):
+        return other is not None and other['kb_id'] == kb_id and other['doc_index'] == c['doc_index']
+
+    prev_c = chunks[i - 1] if i > 0 and same_doc(chunks[i - 1]) else None
+    next_c = chunks[i + 1] if i + 1 < len(chunks) and same_doc(chunks[i + 1]) else None
     out['prev'] = {'id': prev_c['id'], 'article': prev_c.get('article') or ''} if prev_c else None
     out['next'] = {'id': next_c['id'], 'article': next_c.get('article') or ''} if next_c else None
     return out
@@ -211,9 +240,9 @@ def search(identity, query, limit=20):
     allowed = _allowed(identity)
     scored = []
     for chunk_id, score in _state['bm25'].score_all(query):
-        if score <= 0 or not _visible(chunk_id, allowed):
-            continue
         c = state['by_id'][chunk_id]
+        if score <= 0 or c['kb_id'] not in allowed:
+            continue
         if query in c['text'] or query in c['doc']:
             score += 100.0
         scored.append((score, c))

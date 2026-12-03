@@ -6,6 +6,7 @@
 param([int]$Port = 8000)
 
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8   # 防 chcp 65001 下中文重复/乱码
 $killed = @()
 
 # 先按端口找
