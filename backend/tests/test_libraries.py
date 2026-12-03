@@ -176,8 +176,7 @@ def test_guest_is_refused_when_only_restricted_chunks_match():
     assert resp['behavior'] == 'refuse_noanswer'
     assert resp['citations'] == []
     assert '学生手册' not in resp['answer']
-    assert resp['kb_pending'] == ['杭电游客参观指南']
-    assert '杭电游客参观指南' not in resp['answer']
+    assert resp['kb_pending'] == []              # 游客的两个库都已接入检索，没有待补库
     assert not any(term in resp['answer'] for term in ('待补', '尚未接入', '索引'))
 
 

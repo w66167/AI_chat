@@ -26,7 +26,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import answer, auth, deps, handbook, history, libraries, llm, session
+from . import answer, auth, deps, generator, handbook, history, libraries, llm, session
 
 START_TS = time.time()
 FEEDBACK_LOG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -183,6 +183,8 @@ class Handler(BaseHTTPRequestHandler):
                    # retrieval：vector = 向量+重排；lexical = 关键词保底（附原因）
                    'retrieval': state['mode'], 'retrieval_fallback': state['fallback_reason'],
                    'llm': dict(llm.status(cfg), **deps.llm_errors()),
+                   # 新的生成层（openai 兼容接口）是否启用；未启用时回答是「条文原文 + 出处」
+                   'generator': generator.status(cfg),
                    'auth_mode': auth.mode(cfg),
                    'chunks': state['chunks'], 'units': 0,
                    'index_fingerprint': '', 'sessions': session.stats()['sessions']}

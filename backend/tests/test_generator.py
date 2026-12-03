@@ -61,12 +61,17 @@ class FakeConfig:
 
 
 class FakeRetriever:
+    # 块号要用真实语料里存在的：answer 会按身份把「不属于任何知识库的块」过滤掉，
+    # 随手编的 c1/c2 会被当成越界内容剔除，测不到生成层。hb-002/hb-003 属国家教育法规，
+    # 游客身份即可查，正好用来测「该答」的路径。
+    IDS = ('hb-002', 'hb-003')
+
     def __init__(self, hits=None):
         self.chunks = {
-            'c1': FakeChunk('c1', '第一条测试规定：办理前应提交申请。'),
-            'c2': FakeChunk('c2', '第二条测试规定：申请材料应真实完整。'),
+            self.IDS[0]: FakeChunk(self.IDS[0], '第一条测试规定：办理前应提交申请。'),
+            self.IDS[1]: FakeChunk(self.IDS[1], '第二条测试规定：申请材料应真实完整。'),
         }
-        self.hits = hits if hits is not None else [('c1', 6.0), ('c2', 3.0)]
+        self.hits = hits if hits is not None else [(self.IDS[0], 6.0), (self.IDS[1], 3.0)]
 
     def search(self, _query, k=3):
         return self.hits[:k]
@@ -162,7 +167,7 @@ class AnswerGenerationTest(unittest.TestCase):
 
         self.assertEqual('answer', response['behavior'])
         self.assertEqual('请提交真实完整的申请材料。', response['answer'])
-        self.assertEqual(['c1', 'c2'], [c['chunk_id'] for c in response['citations']])
+        self.assertEqual(list(FakeRetriever.IDS), [c['chunk_id'] for c in response['citations']])
         self.assertFalse(response['degraded'])
         generate.assert_called_once()
 
@@ -178,7 +183,7 @@ class AnswerGenerationTest(unittest.TestCase):
         self.assertIn('第一条测试规定', response['answer'])
         self.assertIn('出处：', response['answer'])
         self.assertTrue(response['degraded'])
-        self.assertEqual(['c1', 'c2'], [c['chunk_id'] for c in response['citations']])
+        self.assertEqual(list(FakeRetriever.IDS), [c['chunk_id'] for c in response['citations']])
 
     def test_non_answer_paths_do_not_call_generator(self):
         cfg = FakeConfig(generator_settings())

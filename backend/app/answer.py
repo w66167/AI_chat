@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """回答策略：决定「答 / 澄清 / 拒答 / 拒绝越界」，并拼装带出处的答案。
 
-两步走：先由这一层的规则和检索置信度决定「该不该答」，该答时再交给生成层（llm.py）
-把条文组织成一句直接回答问题的话。生成层不可用、或者它的输出通不过校验时，
-退回「条文原文 + 出处」——这条路径不依赖任何外部服务，是 NFR-02 要求的降级。
+两步走：先由这一层的规则和检索置信度决定「该不该答」，该答时再交给生成层（generator.py，
+旧接口 llm.py 仍然兼容）把条文组织成一句直接回答问题的话。生成层不可用、或者它的输出
+通不过校验时，退回「条文原文 + 出处」——这条路径不依赖任何外部服务，是 NFR-02 要求的降级。
 
 四条规则的依据：
   FR-11 置信度三档 → 高分直接答、中分澄清、低分拒答
@@ -14,7 +14,7 @@
 import math
 import re
 
-from . import deps, libraries, llm, qa, session
+from . import deps, generator, libraries, llm, qa, session
 
 # 越界请求：代办理、查个人数据、投诉转办、催办（FR-20 / FR-03）
 BOUNDARY_RULES = [
@@ -163,7 +163,8 @@ def _resp(base, **kwargs):
 
 def respond(req, cfg=None, retriever=None, identity=None, generate=None):
     """identity：服务端从登录令牌推导出的身份；不传时才用请求体里的（测试与评测脚本）。
-    generate：生成函数，默认 llm.generate；测试里传假的，不用真的调模型。"""
+    generate：生成函数。默认按配置选：generator.py 启用就用它，否则用旧的 llm.generate；
+    调用方也可以自己注入（签名 cfg, question, passages, previous → dict），测试里就这么做。"""
     cfg = cfg or deps.get_config()
     identity = identity or req.scope.identity_type.value
     session_id = req.session_id or session.new_id()
@@ -192,9 +193,15 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
                      knowledge_version='', latency_ms=0)
 
     retriever = retriever or deps.get_retriever()
-    if generate is None:               # 传 False 表示明确不用生成（测试、评测检索本身时）
-        generate = llm.generate if llm.settings(cfg) else None
-    policy = _policy(cfg, retriever, bool(generate))
+    # generate 传 False 表示明确不用生成（测试、评测检索本身时）；传函数表示调用方自带实现。
+    # 两者都没给才看配置：generator.py 启用优先，其次旧的 llm.py，都没有就只回条文原文。
+    generator_on = False
+    if generate is None:
+        if generator.status(cfg).get('enabled'):
+            generator_on = True
+        elif llm.settings(cfg):
+            generate = llm.generate
+    policy = _policy(cfg, retriever, bool(generate) or generator_on)
     confidence_of = _confidence_fn(retriever)
     chunks = retriever.chunks
 
@@ -259,15 +266,16 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
                      boundary=None, degraded=False,
                      knowledge_version=_versions(searchable), latency_ms=0)
 
-    # ⑧ 生成：把前几名条文交给大模型组织回答。它只能引用给它的条文，
+    # ⑧ 生成：把前几名条文交给生成层组织回答。它只能引用给它的条文，
     #    也可以判断「这些条文答不了」——那就拒答，不硬凑。
     top = chunks[top_id]
     suggestions = _suggestions(question, policy['max_suggestions'])
     generated = None
     degraded = False
+    passage_count = max(top_k, int(llm_cfg.get('passages', 5)))
+    passages = [{'id': cid, 'source': chunks[cid].source, 'text': chunks[cid].text}
+                for cid, _ in ranked[:passage_count]]
     if generate:
-        passages = [{'id': cid, 'source': chunks[cid].source, 'text': chunks[cid].text}
-                    for cid, _ in ranked[:max(top_k, int(llm_cfg.get('passages', 5)))]]
         try:
             generated = generate(cfg, question, passages, previous)
         except llm.LLMError as e:
@@ -275,6 +283,18 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
             deps.note_llm_error(str(e))
         if generated is not None and not generated['answerable']:
             return refuse(confidence)
+    elif generator_on:
+        # generator.py 只产出自然语言，不选引用：引用固定取这次展示的前 top_k 条。
+        # 它内部把任何失败都收敛成 (None, 原因)，不会抛异常打断问答主链路。
+        text, error = generator.generate(
+            question, [chunks[cid] for cid, _ in ranked[:passage_count]], cfg)
+        if text:
+            generated = {'answer': text, 'answerable': True,
+                         'cited': [cid for cid, _ in hits], 'followups': [],
+                         'model': str((cfg.get('generator') or {}).get('model') or '')}
+        else:
+            degraded = True
+            deps.note_llm_error(error or '生成层没有返回内容')
 
     if generated:
         answer = generated['answer']

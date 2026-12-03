@@ -469,7 +469,7 @@ def test_http_end_to_end():
         code, login = c.call('/v1/auth/login', {'device_id': 'http-device-0001'})
         assert code == 200 and login['identity_type'] == 'guest'
         c.token = login['token']
-        # 游客的「可查范围」包含还没接入内容的杭电游客参观指南：accessible 表示身份允许，
+        # 游客的「可查范围」是国家法规和访客系统这两个库：accessible 表示身份允许，
         # 能不能真的检索到看 index_ready（问答里会如实写「尚未接入检索」）
         assert [lib['id'] for lib in login['libraries'] if lib['accessible']] == \
             ['public-guide', 'visitor-guide']
