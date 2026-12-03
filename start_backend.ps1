@@ -6,6 +6,7 @@
 # 用法：
 #   .\start_backend.ps1                # 用下面默认的解释器启动到 8000 端口
 #   .\start_backend.ps1 -Port 8001     # 换端口
+#   .\start_backend.ps1 -Restart       # 已在跑就先停掉再启动（改完代码一键重启）
 #
 # 想改用向量检索（需要先在 knowledge_base 里建好索引、装好 transformers）时，
 # 把 -Python 换成 GPU 环境：
@@ -14,7 +15,8 @@
 
 param(
     [string]$Python = '',
-    [int]$Port = 8000
+    [int]$Port = 8000,
+    [switch]$Restart
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,8 +47,11 @@ if (-not (Test-Path -LiteralPath $Python)) {
     exit 1
 }
 
-# 端口已经在监听就不再启动
-$busy = $null
+# 已经在跑就不再启动（-Restart 时先停掉旧的再往下走）。
+# 注意：Windows 上 SO_REUSEADDR 允许两个进程绑同一个端口，重复启动会出现
+# 「两个后端都在监听、请求随机打到还在预热的那个 → 连接被重置」，所以这里
+# 除了探端口，还要看有没有残留的 run.py 进程。
+$busy = $false
 try {
     $client = New-Object System.Net.Sockets.TcpClient
     $client.Connect('127.0.0.1', $Port)
@@ -55,9 +60,33 @@ try {
 } catch {
     $busy = $false
 }
-if ($busy) {
-    Write-Host "后端已经在运行（端口 $Port），不用重复启动。" -ForegroundColor Yellow
-    exit 0
+$stale = Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*run.py*' -and $_.CommandLine -like "*--port $Port*" }
+if ($busy -or $stale) {
+    if (-not $Restart) {
+        $pids = ($stale | Select-Object -ExpandProperty ProcessId) -join ', '
+        Write-Host ("后端已经在运行（端口 {0}{1}），不用重复启动。想加载新代码请用 -Restart（或双击 restart_backend.bat）。" -f $Port, $(if ($pids) { "，PID $pids" } else { '' })) -ForegroundColor Yellow
+        exit 0
+    }
+    & (Join-Path $root 'stop_backend.ps1') -Port $Port
+    # 等端口释放、残留进程退干净，否则紧接着启动会撞上「两个后端绑同一端口」
+    for ($i = 1; $i -le 20; $i++) {
+        Start-Sleep -Milliseconds 500
+        $busy = $false
+        try {
+            $client = New-Object System.Net.Sockets.TcpClient
+            $client.Connect('127.0.0.1', $Port)
+            $busy = $true
+            $client.Close()
+        } catch { }
+        $stale = Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like '*run.py*' -and $_.CommandLine -like "*--port $Port*" }
+        if (-not $busy -and -not $stale) { break }
+    }
+    if ($busy -or $stale) {
+        Write-Host "旧后端停不掉（端口 $Port 仍被占用），请手动检查。" -ForegroundColor Red
+        exit 1
+    }
 }
 
 $log = Join-Path $dataDir 'backend.log'

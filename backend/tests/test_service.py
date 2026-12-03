@@ -119,9 +119,10 @@ def test_generated_answer_replaces_excerpt():
     resp = ask('宿舍几点熄灯', generate=gen)
     assert resp['answer_mode'] == 'generated' and resp['model'] == 'fake'
     assert resp['answer'] == '周日到周四 22:50 自主熄灯。'
-    # 引用只留模型实际用到的那条；候选给了 5 条（比展示的前 3 名多，召回更高）
+    # 引用只留模型实际用到的那条；候选条数取配置（llm.passages，默认 5，比展示的前 3 名多，召回更高）
     assert [c['chunk_id'] for c in resp['citations']] == [DORM]
-    assert len(seen['passages']) == 5 and seen['passages'][0]['id'] == DORM
+    expected = max(CFG.kb['retrieval']['top_k'], int((CFG.get('llm') or {}).get('passages', 5)))
+    assert len(seen['passages']) == expected and seen['passages'][0]['id'] == DORM
     assert resp['suggestions'] == ['晚归了怎么办？']
     assert resp['degraded'] is False
 
@@ -144,10 +145,61 @@ def test_generation_failure_degrades_to_excerpt():
 
 def test_followup_passes_previous_question_to_model():
     seen = {}
-    gen = fake_generate({'answerable': True, 'answer': '晚归要登记。', 'cited': [DORM],
+    gen = fake_generate({'answerable': True, 'answer': '周末也按公寓统一作息。', 'cited': [DORM],
                          'followups': [], 'model': 'fake'}, seen=seen)
-    ask('晚归了怎么办', generate=gen, history_turns=[{'question': '宿舍几点熄灯'}])
+    ask('周末也这样吗？', generate=gen, history_turns=[{'question': '宿舍几点熄灯'}])
     assert seen['previous'] == '宿舍几点熄灯'
+    assert DORM in [p['id'] for p in seen['passages']]
+
+
+def test_unrelated_second_question_not_answered_with_previous_topic():
+    # 上一轮「宿舍几点熄灯」，这一轮「图书馆几点开门」是无关新话题：
+    # 不能拼接上一轮，否则上一问的高权重关键词会把回答带偏成宿舍熄灯（hb-510）。
+    resp = ask('图书馆几点开门', history_turns=[{'question': '宿舍几点熄灯'}])
+    assert resp['behavior'] == 'refuse_noanswer'
+    assert DORM not in [c['chunk_id'] for c in resp['citations']]
+
+
+def test_unrelated_question_does_not_pass_previous_to_model():
+    seen = {}
+    gen = fake_generate({'answerable': True, 'answer': '看奖学金评审办法。', 'cited': ['hb-404'],
+                         'followups': [], 'model': 'fake'}, seen=seen)
+    ask('奖学金怎么评', generate=gen, history_turns=[{'question': '宿舍几点熄灯'}])
+    assert seen['previous'] == ''                       # 不把上一轮交给生成层
+    assert DORM not in [p['id'] for p in seen['passages']]   # 检索候选里也没有上一问的条文
+
+
+def test_followup_detection():
+    from app.answer import _is_followup
+    # 承接标志词：这一问依赖上一轮
+    assert _is_followup('周末也这样吗？', '学生公寓的熄灯和开关门时间是怎么规定的？')
+    assert _is_followup('那请两周的话找谁批？', '学生请假一周以上由谁批准？')
+    # 话题延续：与上一问共享实词「缓考」
+    assert _is_followup('缓考没过怎么办？', '考试冲突能申请缓考吗？')
+    # 新话题：无标志词、无共享实词 → 独立检索
+    assert not _is_followup('毕业证怎么拿', '宿舍几点熄灯')
+    assert not _is_followup('医保怎么报销', '宿舍几点熄灯')
+    assert not _is_followup('图书馆几点开门', '宿舍几点熄灯')   # 「几点」是功能词，不算共享话题
+    # 共享的只是通用办事词（申请/流程/条件/报名/办理）→ 仍是新话题，不能拼接上一问
+    assert not _is_followup('奖学金怎么申请', '宿舍怎么申请调宿')
+    assert not _is_followup('医保报销流程是什么', '请假流程是什么')
+    assert not _is_followup('转专业有什么条件', '休学有什么条件')
+    assert not _is_followup('补考怎么报名', '缓考怎么报名')
+    assert not _is_followup('火车票优惠怎么办理', '医保怎么办理')
+    # 话题延续不受影响：共享的是有区分度的话题词
+    assert _is_followup('补考及格了成绩怎么记？', '必修课程考核不及格可以补考几次？')
+    assert _is_followup('超过2个学分的部分怎么算？', '创新与拓展学分在成绩系统中如何记载？')
+
+
+def test_unrelated_question_sharing_generic_words_is_independent():
+    """实测缺陷：第二问与第一问无关，但共享「申请」这类通用词就被拼上上一问，
+    回答变成在答第一问。通用词不算话题延续，检索与生成层都不带上一轮。"""
+    seen = {}
+    gen = fake_generate({'answerable': True, 'answer': '看奖学金评审办法。', 'cited': ['hb-404'],
+                         'followups': [], 'model': 'fake'}, seen=seen)
+    ask('奖学金怎么申请', generate=gen, history_turns=[{'question': '宿舍怎么申请调宿'}])
+    assert seen['previous'] == ''
+    assert DORM not in [p['id'] for p in seen['passages']]
 
 
 def test_generation_never_runs_for_guest_on_restricted_content():

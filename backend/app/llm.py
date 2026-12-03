@@ -12,6 +12,7 @@
 """
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 
@@ -31,12 +32,15 @@ SYSTEM_PROMPT = """你是高校「学生手册」问答助手，服务对象是�
 - 先用一两句话直接回答问题，再补充必要的条件、期限、例外或办理步骤。口语化一点，像一位熟悉规定的学长学姐在解释，不要照抄条文原文，也不要逐条复述。
 - 多个要点或步骤时分行写，每行以「1.」「2.」开头；不要使用 Markdown 标记（不要 #、*、加粗）。
 - 篇幅以说清楚为准，一般不超过 200 字。
+- 涉及数字、期限、名称（处分档次、材料名称、机构名称、金额等）时，照条文里的原词原写法写，不要换同义说法。
 - 条文只能回答一部分时，回答能确定的部分，并说明哪一点手册里没有写。
-- 这份手册是 2017 年 9 月版。用户问「现在还是这样吗」这类时效问题时，如实说明这是 2017 年版的规定，现行规定以学校最新文件为准。
+- 这份手册是 2017 年 9 月版。用户问「现在还是这样吗」这类时效问题时，如实说明这是 2017 年版的规定，现行规定以学校最新文件为准；平时不要在回答里写版本号或年份。
 
 什么时候不回答：
-- 给出的条文都答不了这个问题时，把 answerable 设为 false，不要勉强拼凑答案。
-- 用户要求代办、查询个人成绩等个人数据时，同样设为 false。
+- 只有在给出的条文和问题**完全无关**时才把 answerable 设为 false。
+- 条文和问题相关、只是没写全（缺期限、缺流程、缺某一种情形）时，照样回答能确定的部分，并说明哪一点手册里没有写——不要因为不完整就拒答。
+- 多轮对话里问题很短（「那最多能填几个志愿？」），结合上一轮的问题理解；只要条文撑得住就回答。
+- 用户要求代办、查询个人成绩等个人数据时，设为 false。
 
 输出一个 JSON 对象，不要输出别的内容：
 {"answerable": true 或 false,
@@ -47,6 +51,14 @@ SYSTEM_PROMPT = """你是高校「学生手册」问答助手，服务对象是�
 
 class LLMError(Exception):
     """生成层不可用或输出不可信。上层捕获后走降级路径。"""
+
+
+# 网络抖动重试次数：对端偶发掐连接（实测 150 题里 14 次），重试比降级划算
+_TRANSIENT_ATTEMPTS = 3
+
+# 系统提示词里告诉过模型的版本事实。模型答时效问题时可能写「2017 年 9 月版」，
+# 这些数字不在条文里，不该被判成「编造数字」而降级（实测 150 题里 5 次）。
+PROMPT_FACTS = '这份手册是 2017 年 9 月版，现行规定以学校最新文件为准。'
 
 
 def settings(cfg):
@@ -76,18 +88,28 @@ def status(cfg):
 
 
 def _post(s, payload):
+    """调接口。偶发断连（对端掐连接、超时）重试几次。
+
+    实测 150 题里有 14 次是这类网络抖动，每次抖动都会让回答退回「条文原文」，
+    重试的成本远低于降级。HTTP 错误（401/402/400）不重试——那是配置问题，重试没用。
+    """
     body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
     req = urllib.request.Request(
         s['base_url'] + '/chat/completions', data=body, method='POST',
         headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + s['api_key']})
-    try:
-        with urllib.request.urlopen(req, timeout=s['timeout']) as resp:
-            return json.loads(resp.read().decode('utf-8'))
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode('utf-8', 'replace')[:200]
-        raise LLMError('模型接口返回 HTTP %d：%s' % (e.code, detail))
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        raise LLMError('模型接口不可用：%s' % str(e)[:120])
+    last = None
+    for attempt in range(1, _TRANSIENT_ATTEMPTS + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=s['timeout']) as resp:
+                return json.loads(resp.read().decode('utf-8'))
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode('utf-8', 'replace')[:200]
+            raise LLMError('模型接口返回 HTTP %d：%s' % (e.code, detail))
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            last = e
+            if attempt < _TRANSIENT_ATTEMPTS:
+                time.sleep(1.5 * attempt)
+    raise LLMError('模型接口不可用：%s' % str(last)[:120])
 
 
 def chat(s, messages):
@@ -218,7 +240,7 @@ def generate(cfg, question, passages, previous_question=''):
         # 没说依据哪一条的回答不能用：引用是「每句话有出处」的唯一保证
         raise LLMError('模型没有给出有效引用')
     text = ' '.join(p['text'] + ' ' + p['source'] for p in passages if p['id'] in cited)
-    missing = unsupported_numbers(answer, text, question)
+    missing = unsupported_numbers(answer, text + ' ' + PROMPT_FACTS, question)
     if missing:
         raise LLMError('回答含条文中没有的数字：%s' % '、'.join(missing[:5]))
     return {'answerable': True, 'answer': answer, 'cited': cited, 'followups': followups,
