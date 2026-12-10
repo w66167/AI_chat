@@ -257,6 +257,11 @@ python scripts\kb_admin.py selftest          # 管理端知识维护/审核规�
 
 这些都不需要显卡、模型和网络。
 
+`check.js` 里知识库注册表与各身份可查范围的期望值**不写死**，而是运行时读 `knowledge_base/data/libraries.json` 推导：
+它校验的是「小程序端的 `data/libraries.js` 与注册表一致」加几条结构性约束（id 与库名不重复、`audience` 只引用已登记的身份类型、
+只有 `content_status=ready` 的库才 `index_ready`、有 `doc_index` 的库文件数与页码区间相符、同一份语料的页码区间不重叠）。
+所以新增或下线知识库时，只要重新跑 `export_libraries.py` 同步数据模块，**不用改 `check.js`**。
+
 演示顺序与讲解要点见 [campus-assistant/DEMO.md](campus-assistant/DEMO.md)。
 
 ---

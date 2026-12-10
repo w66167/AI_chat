@@ -137,6 +137,11 @@ python scripts/check-wxml.py      # WXML 标签闭合
 node ..\backend\tests\smoke_miniprogram.js   # 八个页面接真实后端走完整流程（自己起一个后端，跑完即关）
 ```
 
+`check.js` 里知识库注册表和各身份可查范围的期望值**不写死**，运行时读 `../knowledge_base/data/libraries.json` 推导，
+校验的是「`miniprogram/data/libraries.js` 与注册表一致」加几条结构性约束（id 与库名不重复、`audience` 只引用已登记的身份类型、
+只有 `content_status=ready` 的库才 `index_ready`、有 `doc_index` 的库文件数与页码区间相符、同一份语料的页码区间不重叠）。
+新增或下线知识库后重新跑 `python ../knowledge_base/scripts/export_libraries.py` 同步数据模块即可，**不用改 `check.js`**。
+
 第三条在 Node 里模拟微信运行环境，跑的是页面的真实代码和真实后端，覆盖：
 登录页选择身份 → 游客的可查范围 → 退出后以学生身份重新登录 → 提问并点出处看原文 → 知识库目录与搜索 → 提问记录 →
 教师口令 →「我的」页身份只读 → 断网与恢复 → 令牌失效后重新登录 → 退出后停留在登录页。它不渲染界面，

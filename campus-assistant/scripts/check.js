@@ -119,36 +119,71 @@ for (const page of ['pages/chat/chat', 'pages/handbook/handbook', 'pages/doc/doc
 console.log('PASS 页面事件处理函数齐全；取数据的页面都有失败提示；出处都能点进条文原文');
 
 // ---- 知识库注册表：与后端共用 knowledge_base/data/libraries.json
+// 期望值不写死：注册表是唯一事实源，这里只校验「小程序端的数据模块与注册表一致」加几条结构性约束，
+// 新增或下线知识库（重新跑 export_libraries.py）不会让检查失效。
+const source = JSON.parse(fs.readFileSync(path.join(root, '..', 'knowledge_base', 'data', 'libraries.json'), 'utf8'));
+const sourceIds = source.libraries.map((item) => item.id);
+const sourceNames = source.libraries.map((item) => item.name);
+const identityIds = source.identities.map((item) => item.id);
+// audience 用的是身份类型（guest / student / teacher / staff），不是身份 id
+const identityTypes = source.identities.map((item) => item.identity_type);
 assert.equal(registry.meta.source, 'knowledge_base/data/libraries.json');
-assert.deepEqual(registry.libraries.map((item) => item.id), ['public-guide', 'visitor-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']);
-assert.deepEqual(registry.libraries.map((item) => item.name), ['国家教育法规', '访客系统', '学生手册', '计算机学院培养方案', '教职工手册']);
-// 访客系统只给游客：语料来自访客系统使用说明（7 页 9 节），已接入检索
-const visitor = registry.libraries.find((item) => item.id === 'visitor-guide');
-assert.deepEqual(visitor.audience, ['guest']);
-assert.equal(visitor.content_status, 'ready');
-assert.equal(visitor.index_ready, true);
-assert.deepEqual(registry.libraries.filter((item) => item.index_ready).map((item) => item.id), ['public-guide', 'visitor-guide', 'student-handbook', 'computer-major-plans']);
-// 按下标取会随注册表新增条目而错位，这里按 id 取
-const publicGuide = registry.libraries.find((item) => item.id === 'public-guide');
-const studentHandbook = registry.libraries.find((item) => item.id === 'student-handbook');
+assert.deepEqual(registry.libraries.map((item) => item.id), sourceIds,
+  '小程序端注册表与 libraries.json 不同步，请运行 python knowledge_base/scripts/export_libraries.py');
+assert.deepEqual(registry.libraries.map((item) => item.name), sourceNames, '库名与注册表不一致');
+assert.deepEqual(registry.identities.map((item) => item.id), identityIds, '身份与注册表不一致');
+assert.equal(new Set(sourceIds).size, sourceIds.length, '库 id 不能重复');
+assert.equal(new Set(sourceNames).size, sourceNames.length, '库名不能重复');
+
 const mineTemplate = readSource('pages/mine/mine.wxml');
 assert.ok(mineTemplate.includes('知识库介绍'));
 assert.ok(!/内容待补|content_status|index_ready/.test(mineTemplate), '知识库卡片不展示后台维护状态');
-for (const item of registry.libraries) {
+for (const item of source.libraries) {
   assert.ok(item.summary.length > 20, item.id + ' 需要面向用户的介绍');
   assert.ok(!/待补|未接入|knowledge_base\/|data\/|\.jsonl|\.py|content_status|index_ready/.test(item.summary),
     item.id + ' 的介绍不能包含维护指引或技术路径');
+  assert.ok(item.audience.length && item.audience.every((who) => identityTypes.indexOf(who) >= 0),
+    item.id + ' 的 audience 只能引用注册表里已登记的身份类型');
+  // 只有内容就绪的库才接入检索；待补的库不能出现在可查清单里
+  assert.equal(item.index_ready, item.content_status === 'ready', item.id + ' 的 index_ready 与 content_status 不匹配');
+  if (item.doc_index) {
+    assert.equal(item.doc_index.length, 2, item.id + ' 的 doc_index 应为 [起, 止]');
+    assert.ok(item.doc_index[0] <= item.doc_index[1], item.id + ' 的页码区间起止颠倒');
+    assert.equal(item.documents.length, item.doc_index[1] - item.doc_index[0] + 1,
+      item.id + ' 的文件数与页码区间不符');
+  }
 }
-assert.deepEqual(publicGuide.doc_index, [1, 3]);
-assert.deepEqual(studentHandbook.doc_index, [4, 28]);
-assert.equal(publicGuide.documents.length + studentHandbook.documents.length, 28, '两个库合起来是手册的 28 份文件');
+// 同一份语料里，各库的页码区间不能重叠
+const byCorpus = {};
+for (const item of source.libraries) {
+  if (!item.doc_index) continue;
+  (byCorpus[item.chunks_path] = byCorpus[item.chunks_path] || []).push(item);
+}
+for (const corpus of Object.keys(byCorpus)) {
+  const items = byCorpus[corpus].slice().sort((a, b) => a.doc_index[0] - b.doc_index[0]);
+  for (let i = 1; i < items.length; i++) {
+    assert.ok(items[i - 1].doc_index[1] < items[i].doc_index[0],
+      corpus + ' 的页码区间重叠：' + items[i - 1].id + ' / ' + items[i].id);
+  }
+}
 assert.ok(!JSON.stringify(registry.libraries).includes('演示'), '注册表里不应再有演示字样');
-assert.deepEqual(registry.libraries.filter((item) => item.content_status === 'pending').map((item) => item.id), ['staff-handbook']);
 // 用户端只有使用者身份；管理端角色留在注册表里（后端与 kb_admin.py 要用）但不进小程序
-assert.deepEqual(store.roles.map((item) => item.identityType), ['guest', 'student', 'teacher']);
-assert.deepEqual(registry.identities.filter((item) => item.app === false).map((item) => item.id), ['maintainer', 'reviewer']);
+const appIdentities = source.identities.filter((item) => item.app === true);
+assert.deepEqual(appIdentities.map((item) => item.identity_type), ['guest', 'student', 'teacher'],
+  '用户端只应有游客 / 学生 / 教师三种身份');
+assert.ok(source.identities.filter((item) => item.app === false).every((item) => item.identity_type === 'staff'),
+  '不进小程序的身份必须是管理端 staff');
+assert.deepEqual(store.roles.map((item) => item.identityType), appIdentities.map((item) => item.identity_type));
 assert.ok(!app.pages.some((page) => page.indexOf('manage') >= 0), '用户端不应有工作台页面');
-console.log('PASS 知识库注册表：国家教育法规 3 份 + 访客系统 1 份 + 学生手册 25 份；用户端只有游客 / 学生 / 教师');
+console.log('PASS 知识库注册表：' + source.libraries.length + ' 个库与 libraries.json 一致；用户端只有游客 / 学生 / 教师');
+
+// 按身份推导「可查 / 已接入检索」的库，后面本机状态的断言都用它，不写死 id
+function expectedAccessible(identity) {
+  return source.libraries.filter((item) => item.audience.indexOf(identity) >= 0).map((item) => item.id);
+}
+function expectedSearchable(identity) {
+  return source.libraries.filter((item) => item.audience.indexOf(identity) >= 0 && item.index_ready).map((item) => item.id);
+}
 
 // ---- 本机状态：未登录
 store.init();
@@ -156,7 +191,7 @@ assert.equal(store.isLoggedIn(), false);
 assert.equal(store.identity(), 'guest');
 assert.equal(store.role().name, '游客');
 assert.equal(store.token(), '');
-assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'visitor-guide'], '未登录按注册表推算：国家教育法规与访客系统');
+assert.deepEqual(store.accessibleLibraries().map((item) => item.id), expectedAccessible('guest'), '未登录按注册表推算游客可查的库');
 const device = store.deviceId();
 assert.ok(/^mp-/.test(device) && device.length >= 8 && device.length <= 64);
 assert.equal(store.deviceId(), device, '设备号生成后保持不变');
@@ -189,9 +224,11 @@ oldProfile.libraries.forEach((item) => { item.summary = '旧缓存：内容待�
 store.setSession(oldProfile);
 assert.deepEqual(store.libraries().map((item) => item.summary), registry.libraries.map((item) => item.summary),
   '旧服务或会话缓存不能恢复用户卡片中的维护说明');
-assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'visitor-guide'], '介绍覆盖不改变权限');
-assert.deepEqual(store.searchableLibraries().map((item) => item.id), ['public-guide', 'visitor-guide'], '可查清单只包含实际可检索的库');
-assert.equal(store.libraries().find((item) => item.id === 'visitor-guide').content_status, 'ready', '后台状态必须保留');
+assert.deepEqual(store.accessibleLibraries().map((item) => item.id), expectedAccessible('guest'), '介绍覆盖不改变权限');
+assert.deepEqual(store.searchableLibraries().map((item) => item.id), expectedSearchable('guest'), '可查清单只包含实际可检索的库');
+for (const item of registry.libraries) {
+  assert.equal(store.libraries().find((entry) => entry.id === item.id).content_status, item.content_status, '后台状态必须保留：' + item.id);
+}
 
 // ---- 游客对话只在内存里
 const question = { id: 'q1', speaker: 'user', text: '对处分不服可以申诉吗' };
@@ -212,7 +249,7 @@ store.signOut();
 store.completeLogin(session('student', { token: 'student-token' }));
 assert.equal(store.role().name, '学生');
 assert.equal(store.getMessages().length, 0, '退出后以学生登录：游客对话失效');
-assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'student-handbook', 'computer-major-plans'], '游客参观指南只给游客');
+assert.deepEqual(store.accessibleLibraries().map((item) => item.id), expectedAccessible('student'), '学生可查的库按注册表 audience 推导');
 
 // ---- 在校身份的对话写入本机，最多 120 条
 store.appendMessages([question, answer]);
@@ -226,7 +263,7 @@ assert.equal(store.getMessages().length, 120);
 store.signOut();
 store.completeLogin(session('teacher', { token: 'teacher-token' }));
 assert.equal(store.getMessages().length, 0, '退出后以教师登录：学生对话已清空');
-assert.deepEqual(store.accessibleLibraries().map((item) => item.id), ['public-guide', 'student-handbook', 'computer-major-plans', 'staff-handbook']);
+assert.deepEqual(store.accessibleLibraries().map((item) => item.id), expectedAccessible('teacher'), '教师可查的库按注册表 audience 推导');
 
 // ---- 存储失败要报出来；退出登录清掉令牌与身份、保留设备号
 store.appendMessages([question, answer]);
