@@ -1,22 +1,41 @@
-.ask-block { background: var(--green); color: #fff; padding: 36rpx 32rpx 44rpx; }
-.ask-who { font-size: 23rpx; color: #b9d6cc; }
-.ask-title { font-family: var(--serif); font-size: 50rpx; line-height: 1.4; font-weight: 700; margin: 20rpx 0 36rpx; }
-.ask-box { display: flex; align-items: center; background: #fff; border-radius: 18rpx; padding: 10rpx 10rpx 10rpx 28rpx; }
-.ask-input { flex: 1; height: 80rpx; font-size: 29rpx; color: var(--ink); }
+.home { min-height: 100vh; padding-bottom: 40rpx; }
+
+.home-top { display: flex; align-items: center; justify-content: space-between; padding: 24rpx 32rpx 0; }
+.home-title { font-size: 44rpx; font-weight: 700; line-height: 1.3; }
+.home-role { font-size: 22rpx; padding: 6rpx 20rpx; border-radius: 100rpx; background: var(--pri-soft); color: var(--pri); font-weight: 600; }
+
+/* 提问入口：首页第一屏就能问，不再用整块色块压住内容 */
+.ask { display: flex; align-items: center; margin: 24rpx 32rpx 0; background: var(--card); border-radius: var(--radius); padding: 10rpx 10rpx 10rpx 28rpx; box-shadow: 0 8rpx 28rpx rgba(47, 107, 255, .12); }
+.ask-input { flex: 1; min-width: 0; height: 80rpx; font-size: 29rpx; color: var(--ink); }
 .ask-placeholder { color: var(--ink-3); }
-.ask-send { flex: none; width: 132rpx; height: 80rpx; line-height: 80rpx; border-radius: 12rpx; background: var(--green); color: #fff; font-size: 27rpx; font-weight: 600; text-align: center; }
+.ask-send { flex: none; width: 132rpx; height: 80rpx; line-height: 80rpx; border-radius: 20rpx; background: var(--pri); color: #fff; font-size: 27rpx; font-weight: 600; text-align: center; }
 .ask-send-hover { opacity: .85; }
-.ask-foot { font-size: 22rpx; color: #b9d6cc; margin-top: 22rpx; }
 
-.home-body { padding-top: 28rpx; }
+.home-body { padding-top: 8rpx; padding-bottom: 160rpx; }
+.home-body .notice { margin-top: 28rpx; }
 .home-body .notice + .section { margin-top: 36rpx; }
-.home-body .section:first-child { margin-top: 8rpx; }
-.home-body .row-title { text-align: left; }
-.home-body .row-hover { background: var(--paper); }
+.home-body .section:first-child { margin-top: 32rpx; }
 
-.category-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16rpx; }
-.category { background: var(--card); border-radius: 18rpx; padding: 26rpx 28rpx; }
-.category-name { font-size: 29rpx; font-weight: 600; }
-.category-count { font-size: 23rpx; color: var(--ink-3); margin-top: 4rpx; }
+/* 事项入口：四宫格，徽标用事项首字 */
+.quick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16rpx; }
+.quick-item { background: var(--card); border-radius: var(--radius); padding: 26rpx 26rpx 24rpx; box-shadow: 0 4rpx 20rpx rgba(16, 24, 40, .04); }
+.quick-hover { background: #f7f9fe; }
+.quick-name { font-size: 29rpx; font-weight: 600; margin-top: 18rpx; }
+.quick-count { font-size: 23rpx; color: var(--ink-3); margin-top: 2rpx; }
+
+/* 常问：卡片流，序号 + 问题 + 「问」 */
+.qcard { display: flex; align-items: center; width: 100%; background: var(--card); border-radius: var(--radius); padding: 24rpx 26rpx; margin-bottom: 16rpx; box-shadow: 0 4rpx 20rpx rgba(16, 24, 40, .04); }
+.qcard:last-child { margin-bottom: 0; }
+.qcard-hover { background: #f7f9fe; }
+.qcard-no { flex: none; width: 44rpx; height: 44rpx; border-radius: 14rpx; background: var(--pri-soft); color: var(--pri); font-size: 23rpx; font-weight: 700; text-align: center; line-height: 44rpx; margin-right: 20rpx; }
+.qcard-text { flex: 1; min-width: 0; font-size: 28rpx; line-height: 1.5; }
+.qcard-go { flex: none; margin-left: 16rpx; font-size: 24rpx; color: var(--pri); font-weight: 600; }
+
+.kbcard { display: flex; align-items: center; width: 100%; background: var(--card); border-radius: var(--radius); padding: 26rpx; box-shadow: 0 4rpx 20rpx rgba(16, 24, 40, .04); }
+.kbcard .badge { margin-right: 20rpx; }
 
 .home-foot { text-align: center; font-size: 22rpx; color: var(--ink-3); margin-top: 48rpx; }
+
+/* 悬浮提问：任何位置都能进问答 */
+.fab { position: fixed; right: 32rpx; bottom: calc(40rpx + env(safe-area-inset-bottom)); padding: 22rpx 34rpx; border-radius: 100rpx; background: var(--pri); color: #fff; font-size: 27rpx; font-weight: 600; box-shadow: 0 12rpx 32rpx rgba(47, 107, 255, .35); }
+.fab-hover { opacity: .88; }

@@ -1,31 +1,28 @@
 <view class="chat">
-  <view class="scope">
-    <view class="scope-head">
-      <view class="scope-title"><text class="scope-role">{{roleName}}</text><text wx:if="{{isGuest}}">（对话不保存）</text></view>
-      <view class="scope-new" wx:if="{{messages.length}}" hover-class="scope-new-hover" bindtap="clear">新对话</view>
-      <view class="scope-new" wx:elif="{{isGuest}}" hover-class="scope-new-hover" bindtap="openLogin">重新登录</view>
-    </view>
-    <view class="scope-access">
-      <text class="scope-label">可查</text>
-      <scroll-view class="scope-libs" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
-        <view class="scope-lib" wx:for="{{libraryNames}}" wx:key="*this">{{item}}</view>
-        <view class="scope-lib scope-lib-empty" wx:if="{{!libraryNames.length}}">—</view>
-      </scroll-view>
-    </view>
+  <view class="chat-head">
+    <view class="chat-role">{{roleName}}</view>
+    <view class="chat-scope">可查 {{libraryNames.length}} 个知识库<text wx:if="{{isGuest}}"> · 对话不保存</text></view>
+    <view class="chat-new" wx:if="{{messages.length}}" hover-class="chat-new-hover" bindtap="clear">新对话</view>
+    <view class="chat-new" wx:elif="{{isGuest}}" hover-class="chat-new-hover" bindtap="openLogin">重新登录</view>
   </view>
+
+  <scroll-view class="chat-libs" wx:if="{{!messages.length && libraryNames.length}}" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view class="chat-lib" wx:for="{{libraryNames}}" wx:key="*this">{{item}}</view>
+  </scroll-view>
 
   <scroll-view class="chat-scroll" scroll-y="{{true}}" scroll-into-view="{{scrollTarget}}" scroll-with-animation="{{true}}">
     <view class="chat-content">
       <view class="welcome" wx:if="{{!messages.length && !asking && !error}}">
         <view class="welcome-title">想了解哪条规定？</view>
         <view class="welcome-desc">直接用平常的话问。我会从知识库里找到对应条文，说清楚规定是什么，并标出是哪一条、第几页。</view>
-        <button class="starter" wx:for="{{starters}}" wx:key="*this" data-question="{{item}}" bindtap="askSuggestion">{{item}}</button>
+        <button class="starter" wx:for="{{starters}}" wx:key="*this" data-question="{{item}}" hover-class="starter-hover" bindtap="askSuggestion">{{item}}</button>
       </view>
 
       <view wx:for="{{messages}}" wx:key="id" wx:for-item="message" class="message" id="msg-{{message.id}}">
         <view wx:if="{{message.speaker === 'user'}}" class="question"><text selectable="{{true}}">{{message.text}}</text></view>
 
         <view wx:else class="answer answer-{{message.kind}}">
+          <view class="answer-tag" wx:if="{{message.kind === 'answer'}}">{{message.mode === 'generated' ? '依据条文整理' : '条文原文'}}</view>
           <view class="answer-kind" wx:if="{{message.kind !== 'answer'}}">{{message.kind === 'clarify' ? '需要再具体一点' : message.kind === 'boundary' ? '这件事我办不了' : '知识库里没有找到依据'}}</view>
           <text class="answer-text {{message.folded && !expanded[message.id] ? 'folded' : ''}} {{message.mode === 'excerpt' ? 'excerpt' : ''}}" selectable="{{true}}">{{message.text}}</text>
           <view class="answer-more" wx:if="{{message.folded}}" data-id="{{message.id}}" bindtap="toggleExpand">{{expanded[message.id] ? '收起' : '展开全文'}}</view>
@@ -33,8 +30,9 @@
           <view class="sources" wx:if="{{message.citations.length}}">
             <view class="sources-label">{{message.mode === 'generated' ? '依据以下条文整理' : '条文原文出自'}}</view>
             <view class="slip" wx:for="{{message.citations}}" wx:key="chunkId" wx:for-item="cite" data-id="{{cite.chunkId}}" hover-class="slip-hover" bindtap="openArticle">
+              <view class="badge badge-sm">条</view>
               <view class="slip-main"><view class="slip-article">{{cite.article || '正文'}}</view><view class="slip-doc">《{{cite.doc}}》</view></view>
-              <view class="slip-page" wx:if="{{cite.page}}">第 {{cite.page}} 页</view>
+              <view class="slip-page" wx:if="{{cite.page}}">第 {{cite.page}} 页 ›</view>
             </view>
           </view>
 
@@ -42,7 +40,7 @@
           <view class="answer-note" wx:if="{{message.degraded}}">生成服务暂时不可用，这次直接给出了条文原文。</view>
 
           <view class="followups" wx:if="{{message.suggestions.length}}">
-            <button class="followup" wx:for="{{message.suggestions}}" wx:key="*this" wx:for-item="suggestion" data-question="{{suggestion}}" bindtap="askSuggestion">{{suggestion}}</button>
+            <button class="followup" wx:for="{{message.suggestions}}" wx:key="*this" wx:for-item="suggestion" data-question="{{suggestion}}" hover-class="followup-hover" bindtap="askSuggestion">{{suggestion}}</button>
           </view>
 
           <view class="feedback" wx:if="{{message.kind === 'answer' || message.kind === 'none'}}">

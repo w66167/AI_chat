@@ -8,6 +8,7 @@ Page({
     role: store.role(),
     isGuest: true,
     devMode: false,
+    searchableCount: 0,
     libraries: []
   },
 
@@ -28,6 +29,7 @@ Page({
       role,
       isGuest: role.identityType === 'guest',
       devMode: !!profile && profile.auth_mode === 'dev',
+      searchableCount: store.searchableLibraries().length,
       libraries: store.libraries()
     });
   },

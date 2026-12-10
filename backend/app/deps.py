@@ -26,6 +26,23 @@ def get_config():
 
 def _build_vector(cfg):
     from kb.hybrid import build_retrievers
+
+    try:
+        return build_retrievers(cfg.kb, ['hybrid+rerank'], log=_log)['hybrid+rerank']
+    except FileNotFoundError as e:
+        if not str(e).startswith('索引不存在'):
+            raise
+        reason = str(e)
+    except RuntimeError as e:
+        if not str(e).startswith(('索引指纹不匹配', '索引单元数')):
+            raise
+        reason = str(e).splitlines()[0]
+
+    from kb.retriever import build_index
+
+    alias, _ = cfg.kb.model()
+    _log('检测到向量索引缺失或已过期，正在自动重建：%s' % reason)
+    build_index(cfg.kb, alias)
     return build_retrievers(cfg.kb, ['hybrid+rerank'], log=_log)['hybrid+rerank']
 
 

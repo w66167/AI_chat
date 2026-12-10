@@ -1,14 +1,14 @@
-.me { display: flex; align-items: center; gap: 24rpx; margin-top: 8rpx; }
+.me { display: flex; align-items: center; margin-top: 8rpx; background: linear-gradient(135deg, #2f6bff, #5b8cff); border-radius: var(--radius); padding: 32rpx; color: #fff; }
 .page .notice + .me { margin-top: 32rpx; }
-.me-avatar { width: 104rpx; height: 104rpx; line-height: 104rpx; text-align: center; border-radius: 50%; background: var(--green); color: #fff; font-family: var(--serif); font-size: 44rpx; font-weight: 700; flex-shrink: 0; }
-.me-main { flex: 1; min-width: 0; }
+.me-avatar { width: 104rpx; height: 104rpx; line-height: 104rpx; text-align: center; border-radius: 32rpx; background: rgba(255, 255, 255, .22); color: #fff; font-size: 44rpx; font-weight: 700; flex-shrink: 0; }
+.me-main { flex: 1; min-width: 0; margin-left: 24rpx; }
 .me-name { font-size: 38rpx; font-weight: 700; }
-.me-desc { font-size: 24rpx; color: var(--ink-2); margin-top: 4rpx; }
+.me-desc { font-size: 24rpx; opacity: .92; margin-top: 4rpx; }
+.me-tag { display: inline-block; font-size: 22rpx; padding: 4rpx 18rpx; border-radius: 100rpx; background: rgba(255, 255, 255, .22); margin-top: 14rpx; }
 .me-note { font-size: 22rpx; color: var(--ink-3); margin-top: 20rpx; line-height: 1.7; }
 
 .library { align-items: flex-start; }
-.library-head { display: flex; align-items: center; gap: 14rpx; flex-wrap: wrap; }
-.library .row-desc { margin-top: 10rpx; line-height: 1.7; }
-.sign-out { color: var(--seal); }
-.row-title { text-align: left; }
-.row-hover { background: var(--paper); }
+.library .badge { margin-right: 20rpx; margin-top: 2rpx; }
+.library-head { display: flex; align-items: center; flex-wrap: wrap; }
+.library .row-desc { margin-top: 8rpx; line-height: 1.7; }
+.sign-out { color: var(--danger); }

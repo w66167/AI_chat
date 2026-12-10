@@ -12,8 +12,10 @@ import os
 import sys
 import tempfile
 import threading
+import types
 import urllib.error
 import urllib.request
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,6 +57,19 @@ def test_lexical_retriever_answers_without_models():
     assert resp['citations'][0]['chunk_id'] == DORM
     assert resp['answer_mode'] == 'excerpt'
     assert deps.status()['mode'] == 'lexical'
+
+
+def test_stale_vector_index_rebuilds_automatically():
+    expected = object()
+    hybrid = types.ModuleType('kb.hybrid')
+    hybrid.build_retrievers = mock.Mock(
+        side_effect=[RuntimeError('索引指纹不匹配'), {'hybrid+rerank': expected}])
+    kb_retriever = types.ModuleType('kb.retriever')
+    kb_retriever.build_index = mock.Mock()
+    with mock.patch.dict(sys.modules, {'kb.hybrid': hybrid, 'kb.retriever': kb_retriever}):
+        assert deps._build_vector(CFG) is expected
+    kb_retriever.build_index.assert_called_once_with(CFG.kb, CFG.kb.model()[0])
+    assert hybrid.build_retrievers.call_count == 2
 
 
 def accepting(seen=None):

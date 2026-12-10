@@ -35,7 +35,13 @@ Page({
       this.setData({
         loading: false,
         offline: false,
-        groups: res.data.groups,
+        // 目录行补上首字徽标与配色序号，页面直接用，不在模板里算
+        groups: res.data.groups.map((group) => Object.assign({}, group, {
+          docs: group.docs.map((doc, index) => Object.assign({}, doc, {
+            glyph: doc.name.slice(0, 1),
+            tone: (index % 4) + 1
+          }))
+        })),
         categories: ['全部'].concat(names),
         category: wanted && names.indexOf(wanted) >= 0 ? wanted : '全部',
         visible: res.data.visible,

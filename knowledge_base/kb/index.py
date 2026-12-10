@@ -7,6 +7,7 @@
 import hashlib
 import json
 import os
+import tempfile
 from dataclasses import dataclass
 
 import numpy as np
@@ -38,31 +39,40 @@ class Index:
         return len(self.unit_ids)
 
     def save(self, path):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        np.savez_compressed(
-            path,
-            unit_ids=np.array(self.unit_ids, dtype=object),
-            parent_ids=np.array(self.parent_ids, dtype=object),
-            vectors=self.vectors,
-            fingerprint=np.array(self.fingerprint),
-            meta=np.array(json.dumps(self.meta, ensure_ascii=False)))
+        directory = os.path.dirname(path) or '.'
+        os.makedirs(directory, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=os.path.basename(path) + '.',
+                                         suffix='.npz', dir=directory)
+        os.close(fd)
+        try:
+            np.savez_compressed(
+                temporary,
+                unit_ids=np.array(self.unit_ids, dtype=object),
+                parent_ids=np.array(self.parent_ids, dtype=object),
+                vectors=self.vectors,
+                fingerprint=np.array(self.fingerprint),
+                meta=np.array(json.dumps(self.meta, ensure_ascii=False)))
+            os.replace(temporary, path)
+        finally:
+            if os.path.exists(temporary):
+                os.remove(temporary)
         return path
 
     @classmethod
     def load(cls, path, expect_fingerprint=None):
         if not os.path.exists(path):
             raise FileNotFoundError('索引不存在：%s（先运行 scripts/build_index.py）' % path)
-        data = np.load(path, allow_pickle=True)
-        fp = str(data['fingerprint'])
-        if expect_fingerprint and fp != expect_fingerprint:
-            raise RuntimeError(
-                '索引指纹不匹配：文件 %s，期望 %s。\n'
-                '说明语料或模型配置变了，请删除 %s 后重新建索引。' % (fp, expect_fingerprint, path))
-        return cls(unit_ids=[str(x) for x in data['unit_ids']],
-                   parent_ids=[str(x) for x in data['parent_ids']],
-                   vectors=data['vectors'].astype(np.float32),
-                   fingerprint=fp,
-                   meta=json.loads(str(data['meta'])))
+        with np.load(path, allow_pickle=True) as data:
+            fp = str(data['fingerprint'])
+            if expect_fingerprint and fp != expect_fingerprint:
+                raise RuntimeError(
+                    '索引指纹不匹配：文件 %s，期望 %s。\n'
+                    '说明语料或模型配置变了，请重新建索引。' % (fp, expect_fingerprint))
+            return cls(unit_ids=[str(x) for x in data['unit_ids']],
+                       parent_ids=[str(x) for x in data['parent_ids']],
+                       vectors=data['vectors'].astype(np.float32),
+                       fingerprint=fp,
+                       meta=json.loads(str(data['meta'])))
 
     def search(self, query_vector, k=3):
         """余弦相似度。向量已归一化时点积即余弦。返回 (unit_id, score) 降序。"""

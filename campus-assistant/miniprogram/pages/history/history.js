@@ -38,7 +38,7 @@ Page({
       title: '清空提问记录？',
       content: '服务端保存的全部提问记录都会删除，无法恢复。',
       confirmText: '清空',
-      confirmColor: '#b4432f',
+      confirmColor: '#e5484d',
       success: (res) => {
         if (!res.confirm) return;
         api.clearHistory().then((result) => {

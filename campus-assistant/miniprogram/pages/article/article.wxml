@@ -11,7 +11,10 @@
   <view class="article-chapter" wx:if="{{item.chapter}}">{{item.chapter}}<text wx:if="{{item.section}}">　{{item.section}}</text></view>
 
   <view class="article-body">
-    <view class="article-number">{{item.article || '正文'}}</view>
+    <view class="article-head">
+      <view class="badge">条</view>
+      <view class="article-number">{{item.article || '正文'}}</view>
+    </view>
     <text class="article-text" selectable="{{true}}">{{item.text}}</text>
   </view>
 
@@ -23,8 +26,8 @@
   </view>
 
   <view class="article-actions">
-    <button class="btn btn-primary" bindtap="ask">就这一条提问</button>
-    <button class="btn btn-ghost" bindtap="copy">复制原文</button>
+    <button class="btn btn-primary" hover-class="btn-hover" bindtap="ask">就这一条提问</button>
+    <button class="btn btn-ghost" hover-class="btn-hover" bindtap="copy">复制原文</button>
   </view>
 
   <view class="article-turn">

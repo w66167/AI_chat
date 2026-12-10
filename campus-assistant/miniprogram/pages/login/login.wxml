@@ -10,17 +10,17 @@
 
     <view class="section">
       <view class="section-head"><text class="section-title">选择身份</text></view>
-      <view class="panel">
-        <view class="row role-row {{item.identityType === selectedRole ? 'role-active' : ''}} {{busy || resuming ? 'is-disabled' : ''}}"
+      <view class="role-list">
+        <view class="role-card {{item.identityType === selectedRole ? 'role-active' : ''}} {{busy || resuming ? 'is-disabled' : ''}}"
           wx:for="{{roles}}" wx:key="identityType" data-identity="{{item.identityType}}"
           hover-class="{{busy || resuming ? 'none' : 'role-hover'}}" bindtap="chooseRole">
           <view class="role-avatar">{{item.avatar}}</view>
           <view class="row-main">
             <view class="role-head">
-              <text class="row-title">{{item.name}}</text>
+              <text class="role-name">{{item.name}}</text>
               <text class="role-state" wx:if="{{item.identityType === selectedRole}}">已选择</text>
             </view>
-            <view class="row-desc">{{item.description}}</view>
+            <view class="role-desc">{{item.description}}</view>
           </view>
         </view>
       </view>

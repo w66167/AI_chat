@@ -7,7 +7,7 @@ schemas.py 完全一致，换成 FastAPI 时只需把 server.py 的路由映射�
 上层（小程序）一行都不用改。
 
 启动：
-    & "知识库\\.venv\\Scripts\\python.exe" run.py --port 8000
+    在项目根目录双击 start_backend.bat
 """
 import argparse
 import sys

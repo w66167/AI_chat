@@ -1,19 +1,27 @@
-/* 全局样式。颜色和字体只在这里定义，页面里一律用变量。
-   --green 是操作色（按钮、链接、选中）；--seal 只给条号用，取自红头文件的朱红。 */
+/* 全局样式。颜色、圆角、字体只在这里定义，页面里一律用变量。
+   方向 B「清爽工具」：蓝白主色、大圆角卡片、图标化入口。
+   --pri 是操作色（按钮、链接、选中）；--acc 只给条号与出处徽标；--serif 只给手册原文正文。 */
 page {
-  --paper: #f4f6f3;
+  --bg: #f3f6fc;
   --card: #ffffff;
-  --ink: #1b2a26;
-  --ink-2: #5c6b66;
-  --ink-3: #93a09b;
-  --line: #e3e8e4;
-  --green: #176b5b;
-  --green-soft: #e4efe9;
-  --seal: #b4432f;
-  --warn-bg: #fbf3e2;
-  --warn-ink: #8a6420;
+  --ink: #101828;
+  --ink-2: #475467;
+  --ink-3: #98a2b3;
+  --line: #e7ecf5;
+  --pri: #2f6bff;
+  --pri-ink: #1d4fd8;
+  --pri-soft: #e9f0ff;
+  --acc: #ff7a45;
+  --acc-soft: #ffede4;
+  --ok: #12b76a;
+  --ok-soft: #e3f8ee;
+  --danger: #e5484d;
+  --warn-bg: #fff4e5;
+  --warn-ink: #b54708;
+  --radius: 28rpx;
+  --radius-sm: 20rpx;
   --serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', serif;
-  background: var(--paper);
+  background: var(--bg);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
   font-size: 28rpx;
@@ -24,45 +32,57 @@ button { margin: 0; padding: 0; font-size: 28rpx; line-height: 1.6; border-radiu
 button::after { border: none; }
 button[disabled] { opacity: .45; }
 
-.page { padding: 32rpx 32rpx 64rpx; }
+.page { padding: 28rpx 32rpx 64rpx; }
 .page-title { font-size: 44rpx; line-height: 1.35; font-weight: 700; }
-.page-sub { color: var(--ink-2); font-size: 25rpx; margin-top: 10rpx; }
-.section { margin-top: 48rpx; }
+.page-sub { color: var(--ink-2); font-size: 25rpx; margin-top: 8rpx; }
+.section { margin-top: 44rpx; }
 .section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18rpx; }
-.section-title { font-size: 30rpx; font-weight: 600; }
-.section-more { font-size: 24rpx; color: var(--green); padding: 6rpx 0 6rpx 20rpx; }
+.section-title { font-size: 32rpx; font-weight: 600; }
+.section-more { font-size: 25rpx; color: var(--pri); padding: 6rpx 0 6rpx 20rpx; }
 .muted { color: var(--ink-3); font-size: 24rpx; }
 
-/* 面板：一组相关内容的白底容器。行与行之间用细线分隔，不是每行一张卡片。 */
-.panel { background: var(--card); border-radius: 20rpx; overflow: hidden; }
-.row { display: flex; align-items: center; gap: 20rpx; padding: 28rpx; border-bottom: 1rpx solid var(--line); width: 100%; }
+/* 卡片：一组相关内容的白底容器，圆角 + 极淡的投影，行与行之间用细线分隔。 */
+.panel { background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: 0 4rpx 20rpx rgba(16, 24, 40, .04); }
+.row { display: flex; align-items: center; padding: 28rpx; border-bottom: 1rpx solid var(--line); width: 100%; }
 .row:last-child { border-bottom: 0; }
 .row-main { flex: 1; min-width: 0; }
 .row-title { font-size: 28rpx; }
 .row-desc { color: var(--ink-3); font-size: 23rpx; margin-top: 4rpx; }
-.chevron { width: 14rpx; height: 14rpx; border-top: 3rpx solid var(--ink-3); border-right: 3rpx solid var(--ink-3); transform: rotate(45deg); flex-shrink: 0; }
+.row-hover { background: #f7f9fe; }
+.chevron { width: 14rpx; height: 14rpx; border-top: 3rpx solid var(--ink-3); border-right: 3rpx solid var(--ink-3); transform: rotate(45deg); flex-shrink: 0; margin-left: 16rpx; }
 
-/* 条文签：全小程序唯一的引用样式。问答的出处、搜索结果、文件目录、提问记录都用它。
-   左边一道朱红竖线，宋体条号，右边页码——对应手册里「哪份文件、哪一条、哪一页」。 */
-.slip { display: flex; align-items: flex-start; gap: 20rpx; width: 100%; padding: 22rpx 24rpx 22rpx 20rpx; border-left: 6rpx solid var(--seal); background: var(--card); }
+/* 图标徽标：事项、文件、条目的统一视觉符号。用首字当图形，不依赖图片资源。 */
+.badge { width: 60rpx; height: 60rpx; border-radius: 20rpx; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 26rpx; font-weight: 700; background: var(--pri-soft); color: var(--pri); }
+.badge-sm { width: 44rpx; height: 44rpx; border-radius: 14rpx; font-size: 22rpx; }
+.badge-1 { background: #e9f0ff; color: #2f6bff; }
+.badge-2 { background: #ffede4; color: #ff7a45; }
+.badge-3 { background: #e3f8ee; color: #12b76a; }
+.badge-4 { background: #f0ebff; color: #7a5af8; }
+
+/* 出处卡：全小程序唯一的引用样式。问答的出处、搜索结果、文件目录、提问记录都用它，点了都进条文原文。
+   左侧橙色「条」徽标，中间条号 + 文件名，右侧页码。 */
+.slip { display: flex; align-items: center; padding: 22rpx 24rpx; border-radius: var(--radius-sm); background: #f7f9fe; width: 100%; }
 .slip + .slip { margin-top: 12rpx; }
+.slip .badge { margin-right: 20rpx; background: var(--acc-soft); color: var(--acc); }
 .slip-main { flex: 1; min-width: 0; }
-.slip-article { font-family: var(--serif); font-size: 29rpx; font-weight: 700; color: var(--seal); line-height: 1.4; }
-.slip-doc { font-size: 23rpx; color: var(--ink-2); margin-top: 4rpx; }
+.slip-article { font-size: 27rpx; font-weight: 600; color: var(--ink); line-height: 1.4; }
+.slip-doc { font-size: 23rpx; color: var(--ink-2); margin-top: 2rpx; }
 .slip-text { font-size: 25rpx; color: var(--ink-2); margin-top: 8rpx; line-height: 1.7; }
-.slip-page { font-size: 22rpx; color: var(--ink-3); flex-shrink: 0; padding-top: 6rpx; }
+.slip-page { font-size: 23rpx; color: var(--pri); flex-shrink: 0; margin-left: 16rpx; }
+.slip-hover { background: #eef2fb; }
 
-.btn { display: block; text-align: center; padding: 24rpx 28rpx; border-radius: 14rpx; font-size: 28rpx; font-weight: 600; }
-.btn-primary { background: var(--green); color: #fff; }
-.btn-ghost { background: var(--green-soft); color: var(--green); }
+.btn { display: block; text-align: center; padding: 24rpx 28rpx; border-radius: 20rpx; font-size: 28rpx; font-weight: 600; }
+.btn-primary { background: var(--pri); color: #fff; }
+.btn-ghost { background: var(--pri-soft); color: var(--pri); }
 .btn-plain { color: var(--ink-2); font-weight: 400; }
+.btn-hover { opacity: .9; }
 
-.chip { display: inline-block; padding: 6rpx 18rpx; border-radius: 100rpx; font-size: 22rpx; background: var(--green-soft); color: var(--green); }
-.chip-gray { background: #eceeed; color: var(--ink-2); }
+.chip { display: inline-block; padding: 6rpx 18rpx; border-radius: 100rpx; font-size: 22rpx; background: var(--pri-soft); color: var(--pri); }
+.chip-gray { background: #eef1f6; color: var(--ink-2); }
 .chip-warn { background: var(--warn-bg); color: var(--warn-ink); }
 
-.notice { padding: 22rpx 26rpx; border-radius: 16rpx; font-size: 24rpx; line-height: 1.7; background: var(--warn-bg); color: var(--warn-ink); }
-.notice-action { color: var(--green); font-weight: 600; margin-top: 10rpx; display: inline-block; padding: 4rpx 0; }
+.notice { padding: 24rpx 26rpx; border-radius: var(--radius-sm); font-size: 24rpx; line-height: 1.7; background: var(--warn-bg); color: var(--warn-ink); }
+.notice-action { color: var(--pri); font-weight: 600; margin-top: 10rpx; display: inline-block; padding: 4rpx 0; }
 
 /* 状态页：加载中 / 连不上 / 空。说清楚发生了什么、接下来能做什么。 */
 .state { text-align: center; padding: 120rpx 48rpx; color: var(--ink-2); }
@@ -70,6 +90,6 @@ button[disabled] { opacity: .45; }
 .state-desc { font-size: 25rpx; line-height: 1.8; }
 .state .btn { display: inline-block; margin-top: 36rpx; padding: 18rpx 48rpx; }
 
-.search { display: flex; align-items: center; gap: 16rpx; background: var(--card); border-radius: 16rpx; padding: 0 24rpx; height: 88rpx; }
-.search input { flex: 1; height: 88rpx; font-size: 28rpx; }
+.search { display: flex; align-items: center; background: var(--card); border-radius: var(--radius); padding: 0 24rpx; height: 92rpx; box-shadow: 0 4rpx 20rpx rgba(16, 24, 40, .04); }
+.search input { flex: 1; height: 92rpx; font-size: 28rpx; }
 .search-clear { color: var(--ink-3); font-size: 24rpx; padding: 12rpx 0 12rpx 16rpx; }

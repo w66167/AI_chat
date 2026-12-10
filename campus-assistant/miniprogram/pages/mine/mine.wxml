@@ -9,6 +9,7 @@
     <view class="me-main">
       <view class="me-name">{{role.name}}</view>
       <view class="me-desc">{{role.description}}</view>
+      <view class="me-tag">可查 {{searchableCount}} 个知识库</view>
     </view>
   </view>
   <view class="me-note" wx:if="{{devMode}}">当前是开发模式登录：服务端没有配置小程序 AppID，按设备发放的本地账号。</view>
@@ -18,6 +19,7 @@
     <view class="section-head"><text class="section-title">知识库介绍</text></view>
     <view class="panel">
       <view class="row library" wx:for="{{libraries}}" wx:key="id">
+        <view class="badge badge-1">库</view>
         <view class="row-main">
           <view class="library-head">
             <text class="row-title">{{item.name}}</text>

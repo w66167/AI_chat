@@ -1,48 +1,64 @@
-<view class="ask-block">
-  <view class="ask-who">{{roleName}}<text wx:if="{{libraryNames}}">，可查{{libraryNames}}</text></view>
-  <view class="ask-title">制度怎么规定的，问一句就知道。</view>
-  <view class="ask-box">
+<view class="home">
+  <view class="home-top">
+    <view class="home-title">校园知答</view>
+    <view class="home-role">{{roleName}}</view>
+  </view>
+
+  <view class="ask">
     <input class="ask-input" value="{{draft}}" placeholder="{{questionPlaceholder}}" placeholder-class="ask-placeholder" maxlength="300" confirm-type="send" bindinput="draftChange" bindconfirm="submit"/>
     <view class="ask-send" hover-class="ask-send-hover" bindtap="submit">提问</view>
   </view>
-  <view class="ask-foot">回答依据《学生手册》2017 年 9 月版，每条都附出处和页码。</view>
-</view>
 
-<view class="page home-body">
-  <view class="state" wx:if="{{loading}}"><view class="state-desc">正在加载…</view></view>
+  <view class="page home-body">
+    <view class="state" wx:if="{{loading}}"><view class="state-desc">正在加载…</view></view>
 
-  <view class="state" wx:elif="{{offline}}">
-    <view class="state-title">连不上问答服务</view>
-    <view class="state-desc">{{offlineReason}}</view>
-    <button class="btn btn-ghost" bindtap="load">重新连接</button>
-  </view>
-
-  <block wx:else>
-    <view class="notice" wx:if="{{isGuest && hidden}}">
-      <view>你当前以游客身份登录，只能查国家教育法规。以在校身份重新登录后，可查学籍、成绩、奖助、住宿等 {{hidden}} 份校内规章。</view>
-      <view class="notice-action" bindtap="openLogin">以在校身份登录</view>
+    <view class="state" wx:elif="{{offline}}">
+      <view class="state-title">连不上问答服务</view>
+      <view class="state-desc">{{offlineReason}}</view>
+      <button class="btn btn-ghost" bindtap="load">重新连接</button>
     </view>
 
-    <view class="section">
-      <view class="section-head"><text class="section-title">{{suggestionsTitle}}</text></view>
-      <view class="panel">
-        <view class="row" wx:for="{{questions}}" wx:key="*this" data-question="{{item}}" hover-class="row-hover" bindtap="ask">
-          <view class="row-main"><view class="row-title">{{item}}</view></view>
-          <view class="chevron"></view>
+    <block wx:else>
+      <view class="notice" wx:if="{{isGuest && hidden}}">
+        <view>你当前以游客身份登录，只能查国家教育法规。以在校身份重新登录后，可查学籍、成绩、奖助、住宿等 {{hidden}} 份校内规章。</view>
+        <view class="notice-action" bindtap="openLogin">以在校身份登录</view>
+      </view>
+
+      <view class="section">
+        <view class="section-head"><text class="section-title">按事项查</text><button class="section-more" bindtap="openHandbook">全部文件</button></view>
+        <view class="quick">
+          <button class="quick-item" wx:for="{{categories}}" wx:key="name" data-name="{{item.name}}" hover-class="quick-hover" bindtap="openCategory">
+            <view class="badge badge-{{item.tone}}">{{item.glyph}}</view>
+            <view class="quick-name">{{item.name}}</view>
+            <view class="quick-count">{{item.count}} 份文件</view>
+          </button>
         </view>
       </view>
-    </view>
 
-    <view class="section">
-      <view class="section-head"><text class="section-title">按事项查知识库</text><button class="section-more" bindtap="openHandbook">全部文件</button></view>
-      <view class="category-grid">
-        <button class="category" wx:for="{{categories}}" wx:key="name" data-name="{{item.name}}" bindtap="openCategory">
-          <view class="category-name">{{item.name}}</view>
-          <view class="category-count">{{item.count}} 份文件</view>
+      <view class="section">
+        <view class="section-head"><text class="section-title">{{suggestionsTitle}}</text></view>
+        <button class="qcard" wx:for="{{questions}}" wx:key="*this" data-question="{{item}}" hover-class="qcard-hover" bindtap="ask">
+          <view class="qcard-no">{{index + 1}}</view>
+          <view class="qcard-text">{{item}}</view>
+          <view class="qcard-go">问</view>
         </button>
       </view>
-    </view>
 
-    <view class="home-foot">手册前言写明：内容与学校文件不符的，以学校文件为准。</view>
-  </block>
+      <view class="section">
+        <view class="section-head"><text class="section-title">知识库</text></view>
+        <button class="kbcard" hover-class="row-hover" bindtap="openHandbook">
+          <view class="badge badge-1">库</view>
+          <view class="row-main">
+            <view class="row-title">按文件浏览全部条文</view>
+            <view class="row-desc">当前可查 {{visible}} 份文件<text wx:if="{{hidden}}">，另有 {{hidden}} 份需在校身份</text></view>
+          </view>
+          <view class="chevron"></view>
+        </button>
+      </view>
+
+      <view class="home-foot">手册前言写明：内容与学校文件不符的，以学校文件为准。</view>
+    </block>
+  </view>
+
+  <view class="fab" hover-class="fab-hover" bindtap="submit">＋ 提问</view>
 </view>

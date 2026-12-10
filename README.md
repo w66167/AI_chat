@@ -97,11 +97,7 @@ AI_chat/
 
 ## 最快跑起来（不需要显卡）
 
-```powershell
-cd backend
-pip install -r requirements.txt
-python run.py --port 8000
-```
+**双击项目根目录的 `start_backend.bat`**，看到 `API 已启动：http://127.0.0.1:8000` 即启动成功；停止时在后端窗口按 `Ctrl+C`。
 
 然后用微信开发者工具导入 `campus-assistant` 目录并编译，在登录页选择游客、学生或教师/行政人员后登录。这样跑起来的是最低配置：
 关键词检索、回答为条文原文、开发模式登录。**想要像样的效果，按 [backend/README.md](backend/README.md) 配三样东西**：
@@ -209,10 +205,7 @@ cd ..\backend
 
 ### 第 6 步：启动后端
 
-```powershell
-cd backend          # 若上一步已在 backend 目录则跳过
-..\knowledge_base\.venv\Scripts\python.exe run.py --port 8000
-```
+回到项目根目录，**双击 `start_backend.bat`**。不要重复打开多个启动窗口；需要停止时，在后端窗口按 `Ctrl+C`。
 
 启动日志里看到「检索器就绪（vector）」说明向量检索已生效（显示 `lexical` 则是退到了关键词检索，原因在上一行）。
 加载模型约需 25–30 秒，期间 `/v1/health` 返回 `status=warming`。
@@ -233,7 +226,7 @@ curl.exe -s http://127.0.0.1:8000/v1/health
 4. 点「编译」
 5. 首次打开或未登录时，在登录页选择身份并登录；已有有效登录时可以继续原身份。
 
-选择游客登录后，首页顶上应显示「游客，可查国家教育法规」。如果显示「连不上问答服务」，说明后端没启动或地址不对
+选择游客登录后，首页顶部是标题和提问框，下方是按事项的入口与「游客常问」；当前身份与可查范围在「我的」页查看。如果显示「连不上问答服务」，说明后端没启动或地址不对
 （`campus-assistant/miniprogram/utils/api.js` 的 `BASE_URL`）。小程序不带知识内容，后端不可用时不会给出回答。
 
 身份在独立登录页选择（游客 / 学生 / 教师、行政人员），决定能查什么；「我的」页只显示当前身份，不能修改角色。
@@ -389,8 +382,10 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup_env.ps1
 
 **9. 端口 8000 被占用**
 
+先关闭已打开的后端窗口。确实需要换端口时，在项目根目录运行：
+
 ```powershell
-..\knowledge_base\.venv\Scripts\python.exe run.py --port 8001
+.\start_backend.bat 8001
 # 同时改小程序 miniprogram/utils/api.js 里的 BASE_URL
 ```
 

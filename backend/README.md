@@ -11,10 +11,9 @@
 
 ## 启动
 
-```powershell
-cd backend
-python run.py --port 8000
-```
+在项目根目录**双击 `start_backend.bat`**。看到 `API 已启动：http://127.0.0.1:8000` 即启动成功；停止时在后端窗口按 `Ctrl+C`。
+
+后端启动时会校验向量索引与当前语料、模型配置是否一致。新增或修改知识库语料后，重新启动后端即可自动重建过期索引，不必手动运行建索引脚本。重建期间健康检查显示 `status=warming`；索引已匹配时会直接加载，不重复计算。
 
 只需要 Python 3.10+ 和 `pydantic`（`pip install -r requirements.txt`）。启动时会打印当前状态：
 

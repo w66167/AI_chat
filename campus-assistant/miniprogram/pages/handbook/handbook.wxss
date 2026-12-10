@@ -1,16 +1,18 @@
-.handbook-search { margin-top: 32rpx; }
+.kb-head { display: flex; align-items: center; justify-content: space-between; }
+.kb-count { font-size: 22rpx; font-weight: 600; padding: 6rpx 20rpx; border-radius: 100rpx; background: var(--pri-soft); color: var(--pri); }
+
+.handbook-search { margin-top: 28rpx; }
 
 .tabs { white-space: nowrap; margin: 28rpx -32rpx 0; padding: 0 32rpx; width: auto; }
-.tab { display: inline-block; padding: 12rpx 28rpx; margin-right: 14rpx; border-radius: 100rpx; font-size: 25rpx; color: var(--ink-2); background: var(--card); }
-.tab.on { background: var(--green); color: #fff; font-weight: 600; }
+.tab { display: inline-block; padding: 12rpx 28rpx; margin-right: 14rpx; border-radius: 100rpx; font-size: 25rpx; color: var(--ink-2); background: var(--card); border: 1rpx solid var(--line); }
+.tab.on { background: var(--pri); color: #fff; font-weight: 600; border-color: var(--pri); }
 
 .group { margin-top: 36rpx; }
 .group-title { font-size: 25rpx; color: var(--ink-2); font-weight: 600; margin-bottom: 14rpx; }
-.doc-name { font-family: var(--serif); font-size: 29rpx; font-weight: 700; line-height: 1.5; }
-.row-title { text-align: left; }
-.panel .row-main { text-align: left; }
-.row-hover { background: var(--paper); }
-.slip-hover { background: var(--paper); }
+.group .row { align-items: center; }
+.group .badge { margin-right: 20rpx; }
+.doc-name { font-size: 28rpx; font-weight: 600; line-height: 1.5; }
+.doc-count { flex: none; font-size: 23rpx; color: var(--ink-3); margin-left: 16rpx; }
 
 .result-head { font-size: 24rpx; color: var(--ink-2); margin: 32rpx 0 18rpx; }
 .handbook-notice { margin-top: 36rpx; }

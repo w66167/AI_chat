@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""生成底部导航的四组图标（灰 / 选中绿各一张，81×81 PNG）。
+"""生成底部导航的四组图标（灰 / 选中蓝各一张，81×81 PNG）。
 
 微信的 tabBar 图标只接受本地 PNG，不能用字体或 SVG。这里用 Pillow 画线条图标，
 放大 4 倍绘制再缩小以抗锯齿。改了颜色或形状后重新运行即可：
@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'miniprogram', 'assets')
 SIZE, SCALE = 81, 4
-GRAY, GREEN = (147, 160, 155, 255), (23, 107, 91, 255)
+GRAY, BLUE = (152, 162, 179, 255), (47, 107, 255, 255)
 W = 5 * SCALE          # 线宽
 
 
@@ -52,7 +52,7 @@ def mine(d, c):
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, draw in (('home', home), ('chat', chat), ('book', book), ('mine', mine)):
-        for suffix, color in (('', GRAY), ('-on', GREEN)):
+        for suffix, color in (('', GRAY), ('-on', BLUE)):
             image, d = canvas()
             draw(d, color)
             image.resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(OUT, 'tab-%s%s.png' % (name, suffix)))

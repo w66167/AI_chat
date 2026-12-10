@@ -11,13 +11,13 @@
   ],
   "window": {
     "navigationBarTitleText": "校园知答",
-    "navigationBarBackgroundColor": "#f4f6f3",
+    "navigationBarBackgroundColor": "#f3f6fc",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f4f6f3"
+    "backgroundColor": "#f3f6fc"
   },
   "tabBar": {
-    "color": "#93a09b",
-    "selectedColor": "#176b5b",
+    "color": "#98a2b3",
+    "selectedColor": "#2f6bff",
     "backgroundColor": "#ffffff",
     "borderStyle": "white",
     "list": [

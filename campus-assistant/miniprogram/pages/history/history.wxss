@@ -1,16 +1,14 @@
 .history-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18rpx; }
-.history-clear { color: var(--seal); font-size: 25rpx; padding: 8rpx 16rpx; margin-right: -16rpx; border-radius: 8rpx; }
+.history-clear { color: var(--danger); font-size: 25rpx; padding: 8rpx 16rpx; margin-right: -16rpx; border-radius: 12rpx; }
 .history-clear-hover { opacity: .65; }
 
-.record { border-bottom: 1rpx solid var(--line); }
-.record:last-child { border-bottom: 0; }
-.record-head { display: flex; align-items: center; gap: 20rpx; padding: 28rpx; width: 100%; }
-.record-head-hover { background: var(--paper); }
-.record-question { font-size: 28rpx; }
+.record { background: var(--card); border-radius: var(--radius); margin-bottom: 16rpx; box-shadow: 0 4rpx 20rpx rgba(16, 24, 40, .04); overflow: hidden; }
+.record:last-child { margin-bottom: 0; }
+.record-head { display: flex; align-items: center; padding: 28rpx; width: 100%; }
+.record-head-hover { background: #f7f9fe; }
+.record-question { font-size: 28rpx; font-weight: 600; line-height: 1.5; }
 .chevron-down { transform: rotate(135deg); }
 .record-body { padding: 0 28rpx 28rpx; }
 .record-answer { display: block; font-size: 27rpx; line-height: 1.85; color: var(--ink-2); white-space: pre-wrap; word-break: break-all; margin-bottom: 20rpx; }
-.record-body .slip { background: var(--paper); }
-.record-body .slip-hover { background: var(--line); }
-.record-again { color: var(--green); font-size: 25rpx; margin-top: 20rpx; padding: 6rpx 0; }
+.record-again { color: var(--pri); font-size: 25rpx; font-weight: 600; margin-top: 20rpx; padding: 6rpx 0; }
 .record-again-hover { opacity: .85; }

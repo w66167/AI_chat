@@ -6,14 +6,14 @@ Page({
     loading: true,
     offline: false,
     offlineReason: '',
-    roleName: '游客',
     isGuest: true,
-    libraryNames: '',
+    roleName: '',
     draft: '',
     questions: [],
     suggestionsTitle: '常见问题',
     questionPlaceholder: '请输入你想了解的规定',
     categories: [],
+    visible: 0,
     hidden: 0
   },
 
@@ -26,11 +26,7 @@ Page({
 
   syncRole() {
     const role = store.role();
-    this.setData({
-      roleName: role.name,
-      isGuest: role.identityType === 'guest',
-      libraryNames: store.searchableLibraries().map((item) => item.name).join('、')
-    });
+    this.setData({ isGuest: role.identityType === 'guest', roleName: role.name });
   },
 
   load() {
@@ -38,7 +34,7 @@ Page({
     const identityChanged = this.loadedFor !== identity;
     // 换身份时先撤下上一身份的常问，加载失败也不展示旧角色的内容。
     this.setData(Object.assign({ loading: identityChanged || !this.data.questions.length },
-      identityChanged ? { questions: [], categories: [], hidden: 0,
+      identityChanged ? { questions: [], categories: [], visible: 0, hidden: 0,
         suggestionsTitle: '常见问题', questionPlaceholder: '请输入你想了解的规定' } : {}));
     Promise.all([api.suggestions(), api.catalog()]).then(([suggested, catalog]) => {
       if (identity !== store.identity()) return;
@@ -55,7 +51,13 @@ Page({
         questions: suggested.data.questions.slice(0, 5),
         suggestionsTitle: suggested.data.title || '常见问题',
         questionPlaceholder: suggested.data.placeholder || '请输入你想了解的规定',
-        categories: catalog.data.groups.map((group) => ({ name: group.category, count: group.docs.length })),
+        categories: catalog.data.groups.map((group, index) => ({
+          name: group.category,
+          count: group.docs.length,
+          glyph: group.category.slice(0, 1),
+          tone: (index % 4) + 1
+        })),
+        visible: catalog.data.visible,
         hidden: catalog.data.hidden
       });
     });
