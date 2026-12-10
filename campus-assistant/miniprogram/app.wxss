@@ -30,7 +30,8 @@ button[disabled] { opacity: .45; }
 .section { margin-top: 48rpx; }
 .section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18rpx; }
 .section-title { font-size: 30rpx; font-weight: 600; }
-.section-more { font-size: 24rpx; color: var(--green); padding: 6rpx 0 6rpx 20rpx; }
+.section-more { font-size: 24rpx; color: var(--green); padding: 8rpx 16rpx; margin-right: -16rpx; border-radius: 8rpx; }
+.section-more-hover { opacity: .65; }
 .muted { color: var(--ink-3); font-size: 24rpx; }
 
 /* 面板：一组相关内容的白底容器。行与行之间用细线分隔，不是每行一张卡片。 */

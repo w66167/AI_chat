@@ -34,7 +34,7 @@
     </view>
 
     <view class="section">
-      <view class="section-head"><text class="section-title">按事项查知识库</text><button class="section-more" bindtap="openHandbook">全部文件</button></view>
+      <view class="section-head"><text class="section-title">按事项查知识库</text><view class="section-more" hover-class="section-more-hover" bindtap="openHandbook">全部文件</view></view>
       <view class="category-grid">
         <button class="category" wx:for="{{categories}}" wx:key="name" data-name="{{item.name}}" bindtap="openCategory">
           <view class="category-name">{{item.name}}</view>
