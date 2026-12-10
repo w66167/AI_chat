@@ -1,8 +1,17 @@
 <view class="chat">
   <view class="scope">
-    <view class="scope-text"><text class="scope-role">{{roleName}}</text>可查：{{libraryNames || '—'}}<text wx:if="{{isGuest}}">（对话不保存）</text></view>
-    <button class="scope-new" wx:if="{{messages.length}}" bindtap="clear">新对话</button>
-    <button class="scope-new" wx:elif="{{isGuest}}" bindtap="openLogin">重新登录</button>
+    <view class="scope-head">
+      <view class="scope-title"><text class="scope-role">{{roleName}}</text><text wx:if="{{isGuest}}">（对话不保存）</text></view>
+      <view class="scope-new" wx:if="{{messages.length}}" hover-class="scope-new-hover" bindtap="clear">新对话</view>
+      <view class="scope-new" wx:elif="{{isGuest}}" hover-class="scope-new-hover" bindtap="openLogin">重新登录</view>
+    </view>
+    <view class="scope-access">
+      <text class="scope-label">可查</text>
+      <scroll-view class="scope-libs" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+        <view class="scope-lib" wx:for="{{libraryNames}}" wx:key="*this">{{item}}</view>
+        <view class="scope-lib scope-lib-empty" wx:if="{{!libraryNames.length}}">—</view>
+      </scroll-view>
+    </view>
   </view>
 
   <scroll-view class="chat-scroll" scroll-y="{{true}}" scroll-into-view="{{scrollTarget}}" scroll-with-animation="{{true}}">

@@ -19,7 +19,7 @@
 </view>
 
 <view class="page" wx:else>
-  <view class="history-head"><text class="muted">最近 {{items.length}} 条</text><button class="history-clear" bindtap="clear">清空</button></view>
+  <view class="history-head"><text class="muted">最近 {{items.length}} 条</text><view class="history-clear" hover-class="history-clear-hover" bindtap="clear">清空</view></view>
   <view class="panel">
     <view class="record" wx:for="{{items}}" wx:key="id">
       <view class="record-head" data-id="{{item.id}}" hover-class="record-head-hover" bindtap="toggle">

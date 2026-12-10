@@ -1,10 +1,17 @@
 page { height: 100%; }
 .chat { height: 100%; display: flex; flex-direction: column; }
 
-.scope { flex-shrink: 0; display: flex; align-items: center; gap: 20rpx; padding: 16rpx 32rpx; border-bottom: 1rpx solid var(--line); font-size: 23rpx; color: var(--ink-2); }
-.scope-text { flex: 1; min-width: 0; }
+.scope { flex-shrink: 0; padding: 16rpx 32rpx; border-bottom: 1rpx solid var(--line); font-size: 23rpx; color: var(--ink-2); }
+.scope-head { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.scope-title { min-width: 0; }
 .scope-role { color: var(--green); font-weight: 600; margin-right: 14rpx; }
 .scope-new { color: var(--green); font-size: 24rpx; padding: 8rpx 0 8rpx 16rpx; flex-shrink: 0; }
+.scope-new-hover { opacity: .7; }
+.scope-access { display: flex; align-items: center; gap: 10rpx; min-width: 0; margin-top: 8rpx; }
+.scope-label { flex: none; color: var(--ink-3); }
+.scope-libs { flex: 1; min-width: 0; height: 44rpx; white-space: nowrap; }
+.scope-lib { display: inline-block; margin-right: 8rpx; padding: 2rpx 14rpx; border-radius: 100rpx; background: var(--green-soft); color: var(--green); font-size: 22rpx; line-height: 40rpx; }
+.scope-lib-empty { padding-left: 0; background: transparent; color: var(--ink-3); }
 
 .chat-scroll { flex: 1; min-height: 0; height: 0; }
 .chat-content { padding: 32rpx; }

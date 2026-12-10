@@ -8,6 +8,7 @@
 .group-title { font-size: 25rpx; color: var(--ink-2); font-weight: 600; margin-bottom: 14rpx; }
 .doc-name { font-family: var(--serif); font-size: 29rpx; font-weight: 700; line-height: 1.5; }
 .row-title { text-align: left; }
+.panel .row-main { text-align: left; }
 .row-hover { background: var(--paper); }
 .slip-hover { background: var(--paper); }
 

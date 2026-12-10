@@ -14,7 +14,7 @@ Page({
     failedQuestion: '',
     roleName: '游客',
     isGuest: true,
-    libraryNames: '',
+    libraryNames: [],
     starters: [],
     expanded: {}
   },
@@ -35,7 +35,7 @@ Page({
       messages,
       roleName: role.name,
       isGuest: role.identityType === 'guest',
-      libraryNames: store.searchableLibraries().map((item) => item.name).join('、'),
+      libraryNames: store.searchableLibraries().map((item) => item.name),
       scrollTarget: messages.length ? 'msg-' + messages[messages.length - 1].id : ''
     });
   },
