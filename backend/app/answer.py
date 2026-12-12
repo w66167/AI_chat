@@ -14,7 +14,7 @@
 import math
 import re
 
-from . import deps, generator, libraries, llm, qa, session
+from . import deps, generator, handbook, libraries, llm, qa, session
 
 # 越界请求：代办理、查个人数据、投诉转办、催办（FR-20 / FR-03）
 BOUNDARY_RULES = [
@@ -83,9 +83,13 @@ def _qa_entries():
     return qa.entries()
 
 
-def _suggestions(question, n=3):
+def _suggestions(question, n=3, identity='student'):
+    if identity == 'guest':
+        return [q for q in handbook.GUEST_QUESTIONS if q != question][:n]
     scored = []
     for e in _qa_entries():
+        if e['title'] == question:
+            continue
         score = sum(1 for w in set(question) if w in e['title'] + ''.join(e['aliases']))
         if score:
             scored.append((score, e['title']))
@@ -166,9 +170,57 @@ def _history_query(question, req, session_id):
         prev = req.history[-1].question
     elif session_id:
         prev = session.last_question(session_id)
+    # 澄清后只回复学院名也要承接。完整的新问题依旧独立检索。
+    if prev and re.search('学分|学期', prev) and _college_reply(question):
+        return question + ' ' + prev, prev
     if prev and _is_followup(question, prev):
         return prev + ' ' + question, prev
     return question, ''
+
+
+def _college_reply(question):
+    name = re.sub(r'^(?:我是|是|我在)|的$', '', question.strip('。！？? '))
+    return any(name in (kb.get('aliases') or [])
+               for kb in libraries.libraries() if kb.get('kind') == 'college-plan')
+
+
+def _ranked_hits(retriever, query, allowed, pool):
+    # 常问标题精确匹配时，在本次有权限的候选里优先展示标注的原文，不使用草稿答案。
+    ref = None
+    if 'student-handbook' in allowed:
+        ref = next((e.get('handbook_ref') for e in _qa_entries()
+                    if e['title'] == query and not e.get('chunk_id')), None)
+    chunks = retriever.chunks
+    course_query = re.search(r'几学分|多少学分|学分是|学分为|几学期|开课学期', query)
+    # BM25 已给全部条文打分。点名学院时先过滤再截断，防止同名课挤掉该院的课程表。
+    full = (ref or course_query) and getattr(retriever, 'confidence', None)
+    ranked = libraries.filter_hits(retriever.search(query, k=len(chunks) if full else pool), allowed)
+    if query in handbook.GUEST_SOURCES:
+        ranked.sort(key=lambda hit: hit[0] != handbook.GUEST_SOURCES[query])
+        return ranked[:pool]
+    if ref:
+        def is_source(hit):
+            chunk = chunks[hit[0]]
+            return (chunk.doc == ref['doc'] and chunk.article == ref['article']
+                    and chunk.page_start <= ref['page'] <= chunk.page_end)
+        ranked.sort(key=is_source, reverse=True)
+        return ranked[:pool]
+    if course_query:
+        # 同名课的课程设计、实践、毕业要求观测点都可能排在课程表前面。
+        courses = [hit for hit in ranked if chunks[hit[0]].article.startswith('课程：')
+                   and len(chunks[hit[0]].article) > 4 and chunks[hit[0]].article[3:] in query
+                   and '学分 ' in chunks[hit[0]].text]
+        if courses:
+            longest = max(len(chunks[cid].article) for cid, _ in courses)
+            matches = [hit for hit in courses if len(chunks[hit[0]].article) == longest]
+            if len({chunks[cid].article for cid, _ in matches}) == 1:
+                named = [hit for hit in matches if re.sub(r'^.*?\d{4}级|培养方案$', '', chunks[hit[0]].doc) in query]
+                if named:
+                    return named[:pool]
+                if '第二学士' not in query:
+                    matches.sort(key=lambda hit: '第二学士' in chunks[hit[0]].doc)
+                return matches[:pool]
+    return ranked[:pool]
 
 
 def _confidence_fn(retriever):
@@ -194,7 +246,10 @@ def _versions(items):
 
 
 def _names(items):
-    return '、'.join(i['name'] for i in items) if items else '（无）'
+    names = [i['name'] for i in items if i.get('kind') != 'college-plan']
+    colleges = [i['name'] for i in items if i.get('kind') == 'college-plan']
+    names.extend(colleges if len(colleges) <= 2 else ['各学院培养方案'])
+    return '、'.join(names) if names else '（无）'
 
 
 def _resp(base, **kwargs):
@@ -266,7 +321,7 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
     # ④ 澄清：只有话题词；纯疑问套话（「怎么办？」）也走这条
     topic = _topic_only(question)
     if topic or VAGUE_RE.match(question.strip()):
-        options = _suggestions(question, policy['max_suggestions'])
+        options = _suggestions(question, policy['max_suggestions'], identity)
         text = ('你想了解「%s」的哪方面？可以补充具体事项，或从下面的问题里选一个。' % topic
                 if topic else '能再说具体一点吗？比如你要办什么事、遇到的什么情况。')
         return _resp(base,
@@ -280,16 +335,15 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
     allowed = [item['id'] for item in searchable]
     # 问句点名了学院就把培养方案范围收窄到该学院（手册/法规等公共库保留），
     # 否则 16 院同构课程文本会互相抢名额，出现「问 A 院答 B 院」。
-    mentioned = libraries.mentioned_colleges(question)
+    mentioned = libraries.mentioned_colleges(question) or libraries.mentioned_colleges(previous)
     if mentioned:
-        allowed = [i for i in allowed
-                   if (libraries.library(i) or {}).get('kind') != 'college-plan'
-                   or i in mentioned]
-        base['knowledge_bases'] = [libraries.brief(libraries.library(i)) for i in allowed]
+        searchable = [item for item in searchable if item.get('kind') != 'college-plan' or item['id'] in mentioned]
+        allowed = [item['id'] for item in searchable]
+        base['knowledge_bases'] = [libraries.brief(item) for item in searchable]
     top_k = cfg.kb['retrieval']['top_k']
     llm_cfg = cfg.get('llm') or {}
     pool = max(top_k, cfg.kb['retrieval'].get('candidates', 20))
-    ranked = libraries.filter_hits(retriever.search(query, k=pool), allowed)
+    ranked = _ranked_hits(retriever, query, allowed, pool)
     hits = ranked[:top_k]
     if not hits:
         return refuse()
@@ -312,7 +366,7 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
                      answer='我不太确定你指的是哪一项。是不是想问：%s？' % _title(top),
                      citations=[_citation(top, libraries.kb_of_chunk(top_id))],
                      confidence=round(confidence, 3),
-                     suggestions=_suggestions(question, policy['max_suggestions']),
+                     suggestions=_suggestions(question, policy['max_suggestions'], identity),
                      boundary=None, degraded=False,
                      knowledge_version=_versions(searchable), latency_ms=0)
 
@@ -325,33 +379,34 @@ def respond(req, cfg=None, retriever=None, identity=None, generate=None):
                 t = re.search(r'开课学期 ([\d、,]+)', chunk.text)
                 return (c.group(1) if c else None, t.group(1) if t else None)
             groups = {}
-            for cid, _ in hits:
+            for cid, _ in ranked:
                 if chunks[cid].article != top_chunk.article:
                     continue
                 kb = libraries.kb_of_chunk(cid)
                 if (libraries.library(kb) or {}).get('kind') == 'college-plan':
-                    groups.setdefault(kb, facts_of(chunks[cid]))
-            vals = {v for v in groups.values() if v[0]}
+                    facts = facts_of(chunks[cid])
+                    if facts[0]:
+                        groups.setdefault(kb, (cid, facts))
+            vals = {facts for _, facts in groups.values()}
             if len(groups) >= 2 and len(vals) >= 2:
-                detail = '、'.join('%s %s 学分（开课学期 %s）' % (
-                    libraries.library(k)['name'], v[0], v[1] or '未注明')
-                    for k, v in groups.items() if v[0])
-                same = [cid for cid, _ in hits if chunks[cid].article == top_chunk.article]
+                course = top_chunk.article[3:]
+                choices = [libraries.library(k)['aliases'][0] for k in groups
+                           if libraries.library(k).get('aliases')][:policy['max_suggestions']]
+                same = [cid for cid, _ in groups.values()][:top_k]
                 return _resp(base,
                              behavior='clarify',
-                             answer='「%s」在多个学院开设，学分或开课学期不同：%s。你是哪个学院的？' % (
-                                 top_chunk.article[len('课程：'):], detail),
+                             answer='不同培养方案中「%s」的学分或开课学期不同。请回复学院名称，或补充专业和年级。' % course,
                              citations=[_citation(chunks[cid], libraries.kb_of_chunk(cid))
                                         for cid in same],
                              confidence=round(confidence, 3),
-                             suggestions=_suggestions(question, policy['max_suggestions']),
+                             suggestions=[name + '的' + question for name in choices],
                              boundary=None, degraded=False,
                              knowledge_version=_versions(searchable), latency_ms=0)
 
     # ⑧ 生成：把前几名条文交给生成层组织回答。它只能引用给它的条文，
     #    也可以判断「这些条文答不了」——那就拒答，不硬凑。
     top = chunks[top_id]
-    suggestions = _suggestions(question, policy['max_suggestions'])
+    suggestions = _suggestions(question, policy['max_suggestions'], identity)
     generated = None
     degraded = False
     passage_count = max(top_k, int(llm_cfg.get('passages', 5)))

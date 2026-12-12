@@ -1,16 +1,23 @@
-.kb-head { display: flex; align-items: center; justify-content: space-between; }
-.kb-count { font-size: 22rpx; font-weight: 600; padding: 6rpx 20rpx; border-radius: 100rpx; background: var(--pri-soft); color: var(--pri); }
+.page { min-height: 100vh; background: linear-gradient(160deg, #d8f5f2 0, var(--bg) 420rpx); }
+.kb-head { display: flex; align-items: center; }
+.kb-art { width: 68rpx; height: 68rpx; margin-right: 14rpx; }
+.kb-count { margin-left: auto; font-size: 24rpx; font-weight: 600; padding: 6rpx 22rpx; border-radius: 100rpx; background: rgba(255,255,255,.85); color: var(--pine); }
 
 .handbook-search { margin-top: 28rpx; }
+.keyword-input { min-width: 0; margin-left: 16rpx; }
+.handbook-search .search-action { width: auto; flex: none; color: var(--pri-ink); margin: 0 0 0 24rpx; padding: 12rpx 0 12rpx 12rpx; }
+.college-picker { display: flex; justify-content: space-between; align-items: center; background: var(--pri-soft); color: var(--pri-ink); border-radius: var(--radius-sm); margin-bottom: 18rpx; padding: 22rpx 24rpx; font-size: 26rpx; }
+.college-label { flex: none; margin-right: 20rpx; }
 
-.tabs { white-space: nowrap; margin: 28rpx -32rpx 0; padding: 0 32rpx; width: auto; }
-.tab { display: inline-block; padding: 12rpx 28rpx; margin-right: 14rpx; border-radius: 100rpx; font-size: 25rpx; color: var(--ink-2); background: var(--card); border: 1rpx solid var(--line); }
+.tabs { position: sticky; z-index: 2; top: 0; white-space: nowrap; margin: 8rpx -32rpx 0; padding: 20rpx 32rpx; width: auto; background: var(--bg); }
+.tabs .tab { display: inline-block; width: auto; padding: 12rpx 28rpx; margin: 0 14rpx 0 0; border-radius: 100rpx; font-size: 25rpx; color: var(--ink-2); background: var(--card); border: 1rpx solid var(--line); }
 .tab.on { background: var(--pri); color: #fff; font-weight: 600; border-color: var(--pri); }
 
-.group { margin-top: 36rpx; }
-.group-title { font-size: 25rpx; color: var(--ink-2); font-weight: 600; margin-bottom: 14rpx; }
-.group .row { align-items: center; }
-.group .badge { margin-right: 20rpx; }
+.group { margin-top: 30rpx; }
+.tabs + .group { margin-top: 10rpx; }
+.group-title { font-size: 30rpx; font-weight: 600; margin-bottom: 14rpx; }
+.group-title .muted { font-weight: 400; margin-left: 16rpx; }
+.doc-art { flex: none; width: 58rpx; height: 58rpx; margin-right: 18rpx; }
 .doc-name { font-size: 28rpx; font-weight: 600; line-height: 1.5; }
 .doc-count { flex: none; font-size: 23rpx; color: var(--ink-3); margin-left: 16rpx; }
 

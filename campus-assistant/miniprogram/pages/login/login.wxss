@@ -1,28 +1,32 @@
-.login { min-height: 100vh; background: var(--bg); }
-.login-hero { background: linear-gradient(135deg, #2f6bff, #5b8cff); color: #fff; padding: 88rpx 44rpx 72rpx; border-radius: 0 0 40rpx 40rpx; }
-.login-school { font-size: 23rpx; color: rgba(255, 255, 255, .78); letter-spacing: .1em; }
-.login-title { font-size: 64rpx; line-height: 1.25; font-weight: 700; margin-top: 18rpx; }
-.login-sub { max-width: 560rpx; font-size: 25rpx; line-height: 1.7; color: rgba(255, 255, 255, .88); margin-top: 22rpx; }
-.login-body { padding: 32rpx 32rpx 64rpx; }
-.login-body > .notice + .section { margin-top: 32rpx; }
-
-.role-list { display: grid; grid-template-columns: 1fr; gap: 16rpx; }
-.role-card { display: flex; align-items: center; background: var(--card); border-radius: var(--radius); padding: 28rpx; border: 2rpx solid transparent; box-shadow: 0 4rpx 20rpx rgba(16, 24, 40, .04); }
-.role-card.role-active { border-color: var(--pri); background: #f7f9ff; }
-.role-hover { background: #f7f9fe; }
-.role-card.is-disabled { opacity: .45; }
-.role-avatar { width: 76rpx; height: 76rpx; line-height: 76rpx; text-align: center; border-radius: 24rpx; flex-shrink: 0; background: #eef1f6; color: var(--ink-2); font-size: 32rpx; font-weight: 700; margin-right: 24rpx; }
-.role-active .role-avatar { background: var(--pri); color: #fff; }
-.role-head { display: flex; align-items: center; flex-wrap: wrap; }
-.role-name { font-size: 30rpx; font-weight: 600; }
-.role-state { font-size: 21rpx; color: var(--pri); margin-left: 14rpx; }
-.role-desc { color: var(--ink-3); font-size: 23rpx; margin-top: 4rpx; line-height: 1.6; }
-
-.code-box { background: var(--card); border-radius: var(--radius); padding: 0 26rpx; height: 92rpx; box-shadow: 0 4rpx 20rpx rgba(16, 24, 40, .04); }
-.code-input { height: 92rpx; font-size: 28rpx; }
-.code-placeholder { color: var(--ink-3); }
-.code-hint { color: var(--ink-3); font-size: 22rpx; margin-top: 12rpx; }
-
-.login-submit { width: 100%; margin-top: 52rpx; }
-.login-submit.is-disabled { opacity: .45; }
-.login-note { color: var(--ink-3); font-size: 22rpx; line-height: 1.7; text-align: center; margin-top: 24rpx; }
+.login { min-height: 100vh; background: var(--card); }
+.login .campus-cover { height: 376rpx; }
+.login .cover-copy { padding-top: 48rpx; }
+.login-title { font-size: 66rpx; margin: 10rpx 0; letter-spacing: 4rpx; }
+.login-school { font-size: 24rpx; font-weight: 600; letter-spacing: 3rpx; }
+.tagline { font-size: 25rpx; letter-spacing: 1rpx; }
+.login-body { position: relative; margin-top: -34rpx; background: var(--card); border-radius: 44rpx 44rpx 0 0; padding: 50rpx 42rpx 52rpx; padding-bottom: calc(52rpx + env(safe-area-inset-bottom)); }
+.login-body .section-head { margin-bottom: 30rpx; }
+.login-body .section-title::before { display: none; }
+.login-body .section-title { font-size: 36rpx; }
+.connection { color: var(--ink-2); font-size: 23rpx; }
+.connection::before { display: inline-block; content: ''; background: var(--ink-3); width: 12rpx; height: 12rpx; border-radius: 50%; margin-right: 12rpx; }
+.connection.connected::before { background: #0ab78b; box-shadow: 0 0 0 6rpx #e1f9f1; }
+.notice { margin-bottom: 20rpx; }
+.role-card { display: flex; width: 100%; align-items: center; padding: 28rpx 24rpx; margin-bottom: 24rpx; border-radius: var(--radius); background: #f8fafc; border: 3rpx solid #eef3f6; }
+.role-card.active { border-color: #4886f0; background: linear-gradient(110deg, #ecf8ff, #f4f7ff); box-shadow: 0 8rpx 24rpx rgba(55,118,225,.1); }
+.role-avatar { flex: none; display: flex; align-items: center; justify-content: center; width: 94rpx; height: 94rpx; border-radius: 28rpx; background: #dcecff; margin-right: 24rpx; }
+.role-teacher { background: #dbf6f0; }
+.role-guest { background: #fff0d7; }
+.role-art { width: 76rpx; height: 76rpx; }
+.role-name { font-size: 31rpx; line-height: 1.4; font-weight: 600; }
+.role-desc { color: var(--ink-2); font-size: 24rpx; line-height: 1.55; margin-top: 6rpx; }
+.radio { flex: none; width: 38rpx; height: 38rpx; border: 3rpx solid #c4d2df; margin-left: 12rpx; border-radius: 50%; }
+.active .radio { background: var(--pri); border-color: var(--pri); }
+.active .radio::after { display: block; content: ''; width: 9rpx; height: 17rpx; margin: 3rpx 0 0 10rpx; transform: rotate(45deg); border-right: 4rpx solid white; border-bottom: 4rpx solid white; }
+.code-box { padding: 0 24rpx; border-radius: var(--radius-sm); border: 2rpx solid var(--line); }
+.code-box input { height: 88rpx; font-size: 28rpx; }
+.error { color: var(--danger); font-size: 25rpx; margin-top: 16rpx; }
+.login-submit { width: 100%; margin-top: 46rpx; font-size: 31rpx; border-radius: 60rpx; box-shadow: 0 12rpx 26rpx rgba(38, 103, 220, .18); }
+.login-note { color: var(--ink-3); font-size: 23rpx; text-align: center; margin-top: 28rpx; }
+.resume { padding: 42rpx 12rpx; text-align: center; }
+.resume .btn-plain { margin-top: 12rpx; }

@@ -8,6 +8,8 @@ Page({
     role: store.role(),
     isGuest: true,
     devMode: false,
+    showAll: false,
+    expanded: '',
     searchableCount: 0,
     libraries: []
   },
@@ -30,18 +32,27 @@ Page({
       isGuest: role.identityType === 'guest',
       devMode: !!profile && profile.auth_mode === 'dev',
       searchableCount: store.searchableLibraries().length,
-      libraries: store.libraries()
+      libraries: store.libraries().map((item) => Object.assign({}, item, {
+        searchable: item.accessible && item.index_ready
+      }))
     });
   },
 
   retry() { this.onShow(); },
+
+  toggleAll() { this.setData({ showAll: !this.data.showAll, expanded: '' }); },
+
+  toggleLibrary(event) {
+    const id = event.currentTarget.dataset.id;
+    this.setData({ expanded: this.data.expanded === id ? '' : id });
+  },
 
   openHistory() { wx.navigateTo({ url: '/pages/history/history' }); },
 
   about() {
     wx.showModal({
       title: '关于校园知答',
-      content: '回答依据《杭州电子科技大学学生手册》（学生处、教务处编，2017 年 9 月版）。回答由大模型根据检索到的条文整理，每条都附出处，可点开核对原文。手册内容与学校文件不符的，以学校文件为准。本服务不查询个人业务数据，也不代办任何业务。',
+      content: '可按身份查询国家教育法规、访客服务、2017 年 9 月版学生手册或各学院培养方案。回答附原文出处，请以适用年级的培养方案和学校现行文件为准。这里不查询个人数据，也不代办业务。',
       showCancel: false,
       confirmText: '知道了'
     });
@@ -50,7 +61,8 @@ Page({
   signOut() {
     wx.showModal({
       title: '退出登录？',
-      content: '本机的登录状态和当前对话会清除。服务端的提问记录保留，重新登录后还能看到。',
+      content: this.data.isGuest ? '退出将清除本次游客对话，之后可以重新选择身份。'
+        : '退出将清除本机登录状态和当前对话。服务端的提问记录会保留。',
       confirmText: '退出',
       success: (res) => {
         if (!res.confirm) return;

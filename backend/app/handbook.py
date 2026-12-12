@@ -17,9 +17,14 @@ import re
 from . import libraries, qa
 from .config import KB_DIR
 
-# 游客能查的只有国家法规，问答条目（handbook_qa.json）都是校内规章，所以单独给几个问题。
-GUEST_QUESTIONS = ['对学校的处分不服可以申诉吗？', '学生在校期间受伤，学校要承担责任吗？',
-                   '什么情况下学校可以给予退学处理？', '休学期间还算在校学生吗？']
+# 游客只推荐公开法规与访客服务，不能推荐校内手册条目。
+GUEST_SOURCES = {
+    '对学校的处分不服可以申诉吗？': 'hb-061',
+    '访客怎么预约入校？': 'vs-001',
+    '访客申请需要填写车牌信息吗？': 'vs-002',
+    '休学期间还算在校学生吗？': 'hb-029',
+}
+GUEST_QUESTIONS = list(GUEST_SOURCES)
 
 # 教师、行政人员优先处理学生管理事项。复用已有问答标题及其原文依据，
 # 不推荐尚未接入语料的教职工人事问题；前五条也与学生首页的推荐不同。
@@ -286,5 +291,5 @@ def suggestions(identity, limit=8):
             depth += 1
     role = 'teacher' if teacher else 'student'
     return {'identity_type': identity, 'title': SUGGESTION_TITLES[role],
-            'placeholder': '例如：' + entries[0]['title'] if entries else '请输入具体问题',
+            'placeholder': '例如：' + picked[0] if picked else '请输入具体问题',
             'questions': picked, 'groups': groups}

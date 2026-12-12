@@ -23,9 +23,9 @@ PROVIDERS = {
     'zhipu': {'base_url': 'https://open.bigmodel.cn/api/paas/v4', 'model': 'glm-4-flash'},
 }
 
-SYSTEM_PROMPT = """你是高校「学生手册」问答助手，服务对象是在校学生和教职工。他们用手机提问，想尽快知道一件事该怎么办、规定是什么。
+SYSTEM_PROMPT = """你是校园知答助手，为学生、教职工和访客解答校园规定、培养方案和访客服务问题。
 
-每次提问会附带几条从手册里检索出来的条文（带编号）。检索并不完美：有的条文和问题无关，也可能全部无关。
+每次提问会附带几条检索到的资料（带编号）。先核对资料的适用对象、专业和年级，只使用与问题相符的内容。
 
 怎么回答：
 - 只依据给出的条文作答。条文里没有的事实、数字、时间、电话、办理窗口，一概不写，也不要用常识补全。
@@ -33,12 +33,12 @@ SYSTEM_PROMPT = """你是高校「学生手册」问答助手，服务对象是�
 - 多个要点或步骤时分行写，每行以「1.」「2.」开头；不要使用 Markdown 标记（不要 #、*、加粗）。
 - 篇幅以说清楚为准，一般不超过 200 字。
 - 涉及数字、期限、名称（处分档次、材料名称、机构名称、金额等）时，照条文里的原词原写法写，不要换同义说法。
-- 条文只能回答一部分时，回答能确定的部分，并说明哪一点手册里没有写。
-- 这份手册是 2017 年 9 月版。用户问「现在还是这样吗」这类时效问题时，如实说明这是 2017 年版的规定，现行规定以学校最新文件为准；平时不要在回答里写版本号或年份。
+- 条文只能回答一部分时，回答能确定的部分，并说明哪一点资料里没有写。
+- 校本学生手册是 2017 年 9 月版。这个日期不适用于培养方案、国家法规或访客指引。遇到时效问题时说明相关来源的版本，未知则说明无法核实现行规定。
 
 什么时候不回答：
 - 只有在给出的条文和问题**完全无关**时才把 answerable 设为 false。
-- 条文和问题相关、只是没写全（缺期限、缺流程、缺某一种情形）时，照样回答能确定的部分，并说明哪一点手册里没有写——不要因为不完整就拒答。
+- 条文和问题相关、只是没写全（缺期限、缺流程、缺某一种情形）时，回答能确定的部分，注明资料缺少什么。
 - 多轮对话里问题很短（「那最多能填几个志愿？」），结合上一轮的问题理解；只要条文撑得住就回答。
 - 用户要求代办、查询个人成绩等个人数据时，设为 false。
 
@@ -55,6 +55,8 @@ class LLMError(Exception):
 
 # 网络抖动重试次数：对端偶发掐连接（实测 150 题里 14 次），重试比降级划算
 _TRANSIENT_ATTEMPTS = 3
+# 小程序等待 45 秒。为检索和返回原文预留时间，兼容模式重试也共用这段预算。
+_GENERATION_BUDGET = 35
 
 # 系统提示词里告诉过模型的版本事实。模型答时效问题时可能写「2017 年 9 月版」，
 # 这些数字不在条文里，不该被判成「编造数字」而降级（实测 150 题里 5 次）。
@@ -87,7 +89,7 @@ def status(cfg):
     return {'enabled': True, 'provider': s['provider'], 'model': s['model']}
 
 
-def _post(s, payload):
+def _post(s, payload, deadline=None):
     """调接口。偶发断连（对端掐连接、超时）重试几次。
 
     实测 150 题里有 14 次是这类网络抖动，每次抖动都会让回答退回「条文原文」，
@@ -98,37 +100,57 @@ def _post(s, payload):
         s['base_url'] + '/chat/completions', data=body, method='POST',
         headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + s['api_key']})
     last = None
+    if deadline is None:
+        deadline = time.monotonic() + _GENERATION_BUDGET
     for attempt in range(1, _TRANSIENT_ATTEMPTS + 1):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise LLMError('模型接口等待超时')
         try:
-            with urllib.request.urlopen(req, timeout=s['timeout']) as resp:
+            with urllib.request.urlopen(req, timeout=min(s['timeout'], remaining)) as resp:
                 return json.loads(resp.read().decode('utf-8'))
         except urllib.error.HTTPError as e:
-            detail = e.read().decode('utf-8', 'replace')[:200]
-            raise LLMError('模型接口返回 HTTP %d：%s' % (e.code, detail))
+            # 健康检查会展示降级原因，不能把上游响应正文或请求地址带回客户端。
+            e.close()
+            raise LLMError('模型接口返回 HTTP %d' % e.code) from None
         except (urllib.error.URLError, OSError, ValueError) as e:
-            last = e
+            last = type(e).__name__
             if attempt < _TRANSIENT_ATTEMPTS:
-                time.sleep(1.5 * attempt)
-    raise LLMError('模型接口不可用：%s' % str(last)[:120])
+                delay = 1.5 * attempt
+                if time.monotonic() + delay >= deadline:
+                    raise LLMError('模型接口等待超时') from None
+                time.sleep(delay)
+    raise LLMError('模型接口不可用：%s' % last)
 
 
-def chat(s, messages):
+def _completion(s, messages):
+    deadline = time.monotonic() + _GENERATION_BUDGET
     payload = {'model': s['model'], 'messages': messages,
                'temperature': s['temperature'], 'max_tokens': s['max_tokens'], 'stream': False}
     if s['json_mode']:
         payload['response_format'] = {'type': 'json_object'}
     try:
-        data = _post(s, payload)
+        data = _post(s, payload, deadline)
     except LLMError as e:
         # 个别服务商/模型不支持 response_format：去掉后重试一次，靠提示词约束输出 JSON
         if not (s['json_mode'] and 'HTTP 400' in str(e)):
             raise
         payload.pop('response_format', None)
-        data = _post(s, payload)
+        data = _post(s, payload, deadline)
     try:
-        return data['choices'][0]['message']['content'] or ''
+        content = data['choices'][0]['message']['content']
     except (KeyError, IndexError, TypeError):
         raise LLMError('模型返回结构异常')
+    if not isinstance(content, str):
+        raise LLMError('模型返回的内容不是文本')
+    model = data.get('model')
+    if not isinstance(model, str) or not re.fullmatch(r'[\w./:-]{1,120}', model):
+        model = s['model']
+    return content, model
+
+
+def chat(s, messages):
+    return _completion(s, messages)[0]
 
 
 def _parse(text):
@@ -220,20 +242,25 @@ def generate(cfg, question, passages, previous_question=''):
         raise LLMError('未配置生成模型')
     if not passages:
         raise LLMError('没有可用的条文')
-    raw = chat(s, build_messages(question, passages, previous_question))
+    raw, model = _completion(s, build_messages(question, passages, previous_question))
     data = _parse(raw)
     if not isinstance(data, dict):
         raise LLMError('模型返回的不是 JSON 对象')
 
-    answerable = bool(data.get('answerable'))
-    answer = str(data.get('answer') or '').strip()
+    if not isinstance(data.get('answerable'), bool):
+        raise LLMError('模型没有明确判断能否回答')
+    if not data['answerable']:
+        return {'answerable': False, 'answer': '', 'cited': [], 'followups': [], 'model': model}
+    if not isinstance(data.get('answer', ''), str) or not isinstance(data.get('cited', []), list):
+        raise LLMError('模型的回答或引用格式异常')
+    answer = data.get('answer', '').strip()
     known = [p['id'] for p in passages]
     cited = [c for c in (data.get('cited') or []) if isinstance(c, str) and c in known]
     cited = list(dict.fromkeys(cited))
-    followups = [str(f).strip() for f in (data.get('followups') or []) if str(f).strip()][:3]
-
-    if not answerable:
-        return {'answerable': False, 'answer': '', 'cited': [], 'followups': [], 'model': s['model']}
+    suggestions = data.get('followups')
+    followups = []
+    if isinstance(suggestions, list):
+        followups = [f.strip() for f in suggestions if isinstance(f, str) and f.strip()][:3]
     if not answer:
         raise LLMError('模型标记可回答但没有给出回答')
     if not cited:
@@ -244,4 +271,4 @@ def generate(cfg, question, passages, previous_question=''):
     if missing:
         raise LLMError('回答含条文中没有的数字：%s' % '、'.join(missing[:5]))
     return {'answerable': True, 'answer': answer, 'cited': cited, 'followups': followups,
-            'model': s['model']}
+            'model': model}

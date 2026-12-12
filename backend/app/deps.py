@@ -5,8 +5,8 @@
   vector   向量 + BM25 融合 + 重排。准（Top-3 89%），但要 torch、模型权重、建好的索引，占 3.5 GB 显存。
   lexical  正文 + 标题 + 常见问法的关键词检索。只用标准库，任何机器都能跑（Top-3 77%，Top-5 84%）。
 
-backend = auto 时先试 vector，装配失败（没装环境、没建索引、没有模型）就退到 lexical 并记下原因，
-健康检查里能看到当前走的是哪条。这样后端在一台普通云服务器上也能启动，不会因为没有显卡整个不可用。
+backend = auto 时，HTTP 服务启动先用 lexical 接受请求，后台装配完 vector 再切换。
+离线评测直接调用 get_retriever 时仍同步装配，以免把预热期间的结果计入评测。
 
 懒加载的原因：模型加载要 12 秒，每个请求重建既慢又会把显存打爆。启动时另开线程预热。
 """
@@ -64,6 +64,23 @@ def _build_lexical(cfg):
                                 **lexical)
 
 
+def _activate(retriever, mode):
+    _state.update(retriever=retriever, chunks=retriever.chunks, mode=mode,
+                  ready=True, error='')
+    if mode == 'vector':
+        _state['fallback_reason'] = ''
+    _log('检索器就绪（%s）' % mode)
+
+
+def _try_vector(cfg):
+    try:
+        return _build_vector(cfg)
+    except Exception as e:
+        _state['fallback_reason'] = '%s: %s' % (type(e).__name__, str(e)[:160])
+        _log('向量检索不可用（%s），使用关键词检索' % _state['fallback_reason'])
+        return None
+
+
 def get_retriever():
     """返回检索器；首次调用时装配。向量路径不可用时按配置退到关键词路径。"""
     if _state['retriever'] is None:
@@ -72,21 +89,12 @@ def get_retriever():
                 try:
                     cfg = get_config()
                     backend = (cfg.get('search') or {}).get('backend', 'auto')
-                    if backend in ('auto', 'vector'):
-                        try:
-                            _state['retriever'] = _build_vector(cfg)
-                            _state['mode'] = 'vector'
-                        except Exception as e:
-                            if backend == 'vector':
-                                raise
-                            _state['fallback_reason'] = '%s: %s' % (type(e).__name__, str(e)[:160])
-                            _log('向量检索不可用（%s），改用关键词检索' % _state['fallback_reason'])
-                    if _state['retriever'] is None:
-                        _state['retriever'] = _build_lexical(cfg)
-                        _state['mode'] = 'lexical'
-                    _state['chunks'] = _state['retriever'].chunks
-                    _state['ready'] = True
-                    _state['error'] = ''
+                    if backend == 'vector':
+                        _activate(_build_vector(cfg), 'vector')
+                    elif backend == 'auto' and (vector := _try_vector(cfg)) is not None:
+                        _activate(vector, 'vector')
+                    else:
+                        _activate(_build_lexical(cfg), 'lexical')
                 except Exception as e:      # 记录失败原因，健康检查要能看见
                     _state['error'] = str(e)[:200]
                     raise
@@ -110,11 +118,24 @@ def status():
 
 
 def warmup_async():
-    """启动时后台预热。否则第一次请求要等模型加载，小程序 8 秒超时会误判服务不可用。"""
+    """自动模式先发布轻量检索器。向量装配不持有锁，在途请求继续使用自己的检索器。"""
+    cfg = get_config()
+    auto = cfg['search']['backend'] == 'auto'
+    if auto:
+        with _lock:
+            if _state['retriever'] is None:
+                _activate(_build_lexical(cfg), 'lexical')
+                _log('现在可以提问，正在后台加载向量模型…')
+
     def run():
         try:
-            get_retriever()
-            _log('检索器就绪（%s）' % _state['mode'])
+            if not auto:
+                get_retriever()
+            elif _state['mode'] == 'lexical':
+                vector = _try_vector(cfg)
+                if vector is not None:
+                    with _lock:
+                        _activate(vector, 'vector')
         except Exception as e:
             _log('检索器装配失败：%s' % e)
 

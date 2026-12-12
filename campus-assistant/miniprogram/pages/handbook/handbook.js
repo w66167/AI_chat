@@ -6,9 +6,13 @@ Page({
     loading: true,
     offline: false,
     offlineReason: '',
+    categoryIcons: require('../../utils/categoryIcons'),
     groups: [],
     categories: [],
     category: '全部',
+    tabTarget: '',
+    colleges: [],
+    college: 0,
     visible: 0,
     hidden: 0,
     keyword: '',
@@ -23,49 +27,74 @@ Page({
     const wanted = app.pendingCategory;
     app.pendingCategory = '';
     if (this.loadedFor !== store.identity() || this.data.offline) return this.load(wanted);
-    if (wanted) this.setData({ category: wanted, keyword: '', searched: '', results: [] });
+    if (wanted) {
+      this.clearSearch();
+      this.selectCategory(wanted);
+    }
   },
 
   load(wanted) {
-    this.setData({ loading: !this.data.groups.length });
+    this.loadId = (this.loadId || 0) + 1;
+    const id = this.loadId;
+    this.wanted = wanted || this.data.category;
+    this.clearSearch();
+    this.setData({ loading: true, groups: [], visible: 0, hidden: 0 });
     api.catalog().then((res) => {
+      if (id !== this.loadId) return;
       if (!res.ok) return this.setData({ loading: false, offline: true, offlineReason: res.error });
       this.loadedFor = store.identity();
       const names = res.data.groups.map((group) => group.category);
+      const plans = res.data.groups.find((group) => group.category === '培养方案');
+      const colleges = [{ id: '', name: '全部学院' }];
+      if (plans) {
+        plans.docs.forEach((doc) => {
+          if (!colleges.some((item) => item.id === doc.kb_id)) {
+            colleges.push({ id: doc.kb_id, name: doc.kb_name.replace(/培养方案$/, '') });
+          }
+        });
+      }
       this.setData({
         loading: false,
         offline: false,
-        // 目录行补上首字徽标与配色序号，页面直接用，不在模板里算
         groups: res.data.groups.map((group) => Object.assign({}, group, {
-          docs: group.docs.map((doc, index) => Object.assign({}, doc, {
-            glyph: doc.name.slice(0, 1),
-            tone: (index % 4) + 1
+          docs: group.docs.map((doc) => Object.assign({}, doc, {
+            key: doc.kb_id + '-' + doc.index
           }))
         })),
         categories: ['全部'].concat(names),
-        category: wanted && names.indexOf(wanted) >= 0 ? wanted : '全部',
+        colleges,
+        college: 0,
         visible: res.data.visible,
         hidden: res.data.hidden,
         keyword: '', searched: '', results: []
       });
+      this.selectCategory(this.wanted);
     });
   },
 
-  reload() { this.load(); },
+  reload() { this.load(this.wanted); },
 
-  changeCategory(event) { this.setData({ category: event.currentTarget.dataset.name }); },
+  selectCategory(name) {
+    const index = Math.max(0, this.data.categories.indexOf(name));
+    this.setData({ category: this.data.categories[index], tabTarget: 'tab-' + index, college: 0 });
+  },
+
+  changeCategory(event) { this.selectCategory(event.currentTarget.dataset.name); },
+
+  selectCollege(event) { this.setData({ college: Number(event.detail.value) }); },
 
   keywordChange(event) {
-    const keyword = event.detail.value;
-    this.setData({ keyword });
-    if (!keyword.trim()) this.setData({ searched: '', results: [] });
+    this.searchId += 1;
+    this.setData({ keyword: event.detail.value, searching: false, searched: '', results: [] });
   },
 
   search() {
     const keyword = this.data.keyword.trim();
-    if (!keyword) return;
+    if (!keyword || this.data.searching || this.data.loading) return;
+    const id = ++this.searchId;
     this.setData({ searching: true });
     api.search(keyword).then((res) => {
+      if (id !== this.searchId) return;
       if (!res.ok) {
         this.setData({ searching: false });
         return wx.showToast({ title: res.error, icon: 'none' });
@@ -74,7 +103,10 @@ Page({
     });
   },
 
-  clearSearch() { this.setData({ keyword: '', searched: '', results: [] }); },
+  clearSearch() {
+    this.searchId = (this.searchId || 0) + 1;
+    this.setData({ keyword: '', searching: false, searched: '', results: [] });
+  },
 
   openDoc(event) {
     const dataset = event.currentTarget.dataset;

@@ -123,14 +123,20 @@ def mentioned_colleges(question):
     会命中「学籍管理」「经济学院以外的经济话题」，把检索范围错误收窄。
     命中多个学院时全部返回（问「A 院和 B 院的区别」要两院都查）。
     """
-    out = []
+    # “管理学院”中也包含“理学院”。优先识别长名称，保留句中另行点名的学院。
+    names = {}
     for item in libraries():
         if item.get('kind') != 'college-plan':
             continue
-        names = [item['name']] + list(item.get('aliases') or [])
-        if any(alias and alias in question for alias in names):
-            out.append(item['id'])
-    return out
+        for alias in [item['name']] + list(item.get('aliases') or []):
+            if alias and alias in question:
+                names[alias] = item['id']
+    found = set()
+    for name in sorted(names, key=len, reverse=True):
+        if name in question:
+            found.add(names[name])
+            question = question.replace(name, ' ')
+    return [item['id'] for item in libraries() if item['id'] in found]
 
 
 def filter_hits(hits, allowed_ids):

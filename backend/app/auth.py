@@ -162,22 +162,24 @@ def _wechat_openid(cfg, code):
     try:
         with urllib.request.urlopen('%s?%s' % (WECHAT_URL, query), timeout=8) as resp:
             data = json.loads(resp.read().decode('utf-8'))
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        raise AuthError('WECHAT_UNAVAILABLE', '微信登录服务暂时不可用：%s' % str(e)[:80], 502)
-    if data.get('errcode'):
-        raise AuthError('WECHAT_LOGIN_FAILED',
-                        '微信登录失败（%s）：%s' % (data.get('errcode'), data.get('errmsg', '')), 401)
+    except (urllib.error.URLError, OSError, ValueError):
+        # 请求地址含小程序密钥。网络异常和微信返回的原始消息都不传给客户端。
+        raise AuthError('WECHAT_UNAVAILABLE', '微信登录服务暂时不可用，请稍后重试', 502) from None
+    if not isinstance(data, dict):
+        raise AuthError('WECHAT_UNAVAILABLE', '微信登录服务返回异常，请稍后重试', 502)
+    if data.get('errcode') not in (None, 0, '0'):
+        raise AuthError('WECHAT_LOGIN_FAILED', '微信登录失败，请重新获取登录凭证', 401)
     openid = data.get('openid')
-    if not openid:
-        raise AuthError('WECHAT_LOGIN_FAILED', '微信没有返回 openid', 401)
-    return openid
+    if not isinstance(openid, str) or not openid.strip():
+        raise AuthError('WECHAT_LOGIN_FAILED', '未能确认微信账号，请重新登录', 401)
+    return openid.strip()
 
 
 def login(cfg, code='', device_id=''):
     """登录并签发令牌。返回 {'token', 'expires_in', 'user', 'auth_mode'}。"""
     current = mode(cfg)
     if current == 'wechat':
-        if not code:
+        if not isinstance(code, str) or not code.strip():
             raise AuthError('CODE_REQUIRED', '缺少微信登录凭证 code')
         user_id = 'wx-' + _wechat_openid(cfg, code)
     else:
@@ -205,7 +207,7 @@ def bind_identity(cfg, user_id, identity_type, code=''):
         raise AuthError('BAD_IDENTITY', '不支持的身份类型')
     expected = cfg.secret('teacher_code')
     if identity_type == 'teacher' and expected:
-        if not hmac.compare_digest(str(code or ''), str(expected)):
+        if not hmac.compare_digest(str(code or '').encode('utf-8'), expected.encode('utf-8')):
             raise AuthError('BAD_CODE', '教师身份口令不正确', 403)
     with _lock:
         users = _load()

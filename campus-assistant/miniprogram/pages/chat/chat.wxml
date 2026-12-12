@@ -1,49 +1,63 @@
 <view class="chat">
   <view class="chat-head">
     <view class="chat-role">{{roleName}}</view>
-    <view class="chat-scope">可查 {{libraryNames.length}} 个知识库<text wx:if="{{isGuest}}"> · 对话不保存</text></view>
-    <view class="chat-new" wx:if="{{messages.length}}" hover-class="chat-new-hover" bindtap="clear">新对话</view>
-    <view class="chat-new" wx:elif="{{isGuest}}" hover-class="chat-new-hover" bindtap="openLogin">重新登录</view>
+    <button class="chat-scope" bindtap="toggleScope" disabled="{{!libraryNames.length}}">
+      可查 {{libraryNames.length}} 个知识库<view class="chevron {{scopeOpen ? 'up' : ''}}"></view>
+    </button>
+    <button class="chat-new" wx:if="{{messages.length || error}}" disabled="{{busy || sendingFeedback}}" hover-class="chat-new-hover" bindtap="clear">＋ 新对话</button>
+    <view class="chat-new" wx:elif="{{isGuest && !busy}}" hover-class="chat-new-hover" bindtap="openLogin">重新登录</view>
   </view>
 
-  <scroll-view class="chat-libs" wx:if="{{!messages.length && libraryNames.length}}" scroll-x="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+  <scroll-view class="chat-libs" wx:if="{{scopeOpen}}" scroll-y="{{true}}">
     <view class="chat-lib" wx:for="{{libraryNames}}" wx:key="*this">{{item}}</view>
   </scroll-view>
 
   <scroll-view class="chat-scroll" scroll-y="{{true}}" scroll-into-view="{{scrollTarget}}" scroll-with-animation="{{true}}">
     <view class="chat-content">
       <view class="welcome" wx:if="{{!messages.length && !asking && !error}}">
-        <view class="welcome-title">想了解哪条规定？</view>
-        <view class="welcome-desc">直接用平常的话问。我会从知识库里找到对应条文，说清楚规定是什么，并标出是哪一条、第几页。</view>
-        <button class="starter" wx:for="{{starters}}" wx:key="*this" data-question="{{item}}" hover-class="starter-hover" bindtap="askSuggestion">{{item}}</button>
+        <view class="welcome-art"><image class="guide" src="/assets/guide.svg"/></view>
+        <view class="welcome-title">你好，我是校园知答</view>
+        <view class="welcome-desc">{{isGuest ? '可以问入校预约、停车优惠和教育法规。游客对话仅本次可见。' : '查规定、找课程，回答附原文出处。问课程时写上专业和年级，便于找到适用的培养方案。'}}</view>
+        <view class="starter-label" wx:if="{{starters.length}}">试试这样问</view>
+        <button class="starter" wx:for="{{starters}}" wx:key="*this" data-question="{{item}}" hover-class="row-hover" bindtap="askSuggestion">
+          <view class="row-main">{{item}}</view><view class="chevron"></view>
+        </button>
       </view>
 
       <view wx:for="{{messages}}" wx:key="id" wx:for-item="message" class="message" id="msg-{{message.id}}">
         <view wx:if="{{message.speaker === 'user'}}" class="question"><text selectable="{{true}}">{{message.text}}</text></view>
 
         <view wx:else class="answer answer-{{message.kind}}">
-          <view class="answer-tag" wx:if="{{message.kind === 'answer'}}">{{message.mode === 'generated' ? '依据条文整理' : '条文原文'}}</view>
+          <view class="answer-tag" wx:if="{{message.kind === 'answer'}}">
+            <image class="answer-guide" src="/assets/{{message.mode === 'generated' ? 'guide' : 'plan'}}.svg"/>
+            <text>{{message.mode === 'generated' ? 'AI 整理' : '条文原文'}}</text>
+            <text wx:if="{{message.model}}" class="model-name">{{message.model}}</text>
+          </view>
           <view class="answer-kind" wx:if="{{message.kind !== 'answer'}}">{{message.kind === 'clarify' ? '需要再具体一点' : message.kind === 'boundary' ? '这件事我办不了' : '知识库里没有找到依据'}}</view>
           <text class="answer-text {{message.folded && !expanded[message.id] ? 'folded' : ''}} {{message.mode === 'excerpt' ? 'excerpt' : ''}}" selectable="{{true}}">{{message.text}}</text>
           <view class="answer-more" wx:if="{{message.folded}}" data-id="{{message.id}}" bindtap="toggleExpand">{{expanded[message.id] ? '收起' : '展开全文'}}</view>
 
           <view class="sources" wx:if="{{message.citations.length}}">
-            <view class="sources-label">{{message.mode === 'generated' ? '依据以下条文整理' : '条文原文出自'}}</view>
-            <view class="slip" wx:for="{{message.citations}}" wx:key="chunkId" wx:for-item="cite" data-id="{{cite.chunkId}}" hover-class="slip-hover" bindtap="openArticle">
-              <view class="badge badge-sm">条</view>
+            <view class="sources-label">{{message.kind === 'clarify' ? '可对照的原文' : (message.mode === 'generated' ? '引用原文 · ' + message.citations.length + ' 条' : '原文出处')}}</view>
+            <view class="slip" wx:for="{{message.citations}}" wx:key="chunkId" wx:for-item="cite" wx:for-index="ci"
+              wx:if="{{message.mode !== 'excerpt' || ci === 0 || related[message.id]}}" data-id="{{cite.chunkId}}" hover-class="slip-hover" bindtap="openArticle">
+              <image class="icon source-icon" src="/assets/document.svg"/>
               <view class="slip-main"><view class="slip-article">{{cite.article || '正文'}}</view><view class="slip-doc">《{{cite.doc}}》</view></view>
               <view class="slip-page" wx:if="{{cite.page}}">第 {{cite.page}} 页 ›</view>
             </view>
+            <button class="answer-more" wx:if="{{message.mode === 'excerpt' && message.citations.length > 1}}"
+              data-id="{{message.id}}" bindtap="toggleRelated">{{related[message.id] ? '收起相关条目' : '查看另外 ' + (message.citations.length - 1) + ' 条相关原文'}}</button>
           </view>
 
           <view class="answer-note" wx:if="{{message.note}}">{{message.note}}</view>
-          <view class="answer-note" wx:if="{{message.degraded}}">生成服务暂时不可用，这次直接给出了条文原文。</view>
+          <view class="answer-note" wx:if="{{message.degraded && message.mode === 'excerpt'}}">本次显示条文原文，暂时无法生成摘要。</view>
 
-          <view class="followups" wx:if="{{message.suggestions.length}}">
+          <view class="followups" wx:if="{{message.suggestions.length && index === messages.length - 1 && !busy && !error}}">
             <button class="followup" wx:for="{{message.suggestions}}" wx:key="*this" wx:for-item="suggestion" data-question="{{suggestion}}" hover-class="followup-hover" bindtap="askSuggestion">{{suggestion}}</button>
           </view>
 
           <view class="feedback" wx:if="{{message.kind === 'answer' || message.kind === 'none'}}">
+            <button class="feedback-button" data-id="{{message.id}}" bindtap="copyAnswer">复制</button>
             <button class="feedback-button {{message.feedback === 'resolved' ? 'on' : ''}}" data-id="{{message.id}}" data-value="resolved" bindtap="feedback">有帮助</button>
             <button class="feedback-button {{message.feedback === 'unresolved' ? 'on' : ''}}" data-id="{{message.id}}" data-value="unresolved" bindtap="feedback">没解决</button>
           </view>
@@ -52,7 +66,7 @@
 
       <view class="message" id="asking" wx:if="{{asking}}">
         <view class="question"><text>{{asking}}</text></view>
-        <view class="answer thinking">正在查知识库<text class="dot">.</text><text class="dot dot-2">.</text><text class="dot dot-3">.</text></view>
+        <view class="answer thinking"><image class="answer-guide" src="/assets/guide.svg"/>正在查找相关原文<text class="dot">.</text><text class="dot dot-2">.</text><text class="dot dot-3">.</text></view>
       </view>
 
       <view class="message" id="error" wx:if="{{error}}">
@@ -61,6 +75,7 @@
           <view class="answer-kind">这次没有问成功</view>
           <view class="answer-text">{{error}}</view>
           <button class="btn btn-ghost retry" bindtap="retry">重新提问</button>
+          <button class="btn btn-plain retry" bindtap="editQuestion">修改问题</button>
         </view>
       </view>
       <view class="chat-end"></view>
@@ -69,9 +84,9 @@
 
   <view class="composer">
     <view class="composer-row">
-      <input class="composer-input" value="{{input}}" placeholder="问一条规定…" maxlength="300" confirm-type="send" bindinput="inputChange" bindconfirm="send" adjust-position="{{true}}"/>
-      <view class="composer-send {{busy || !input ? 'is-disabled' : ''}}" hover-class="{{busy || !input ? 'none' : 'composer-send-hover'}}" bindtap="send">发送</view>
+      <input class="composer-input" value="{{input}}" placeholder="{{messages.length ? '继续追问…' : '输入你的校园问题…'}}" maxlength="300" confirm-type="send" bindinput="inputChange" bindconfirm="send" adjust-position="{{true}}"/>
+      <button class="send-action" disabled="{{busy || !input}}" hover-class="btn-hover" bindtap="send">发送<image class="icon" src="/assets/send.svg"/></button>
     </view>
-    <view class="composer-hint">不查个人成绩、不代办业务；请勿输入密码或证件号。</view>
+    <view class="composer-hint">{{isGuest ? '游客对话仅本次可见，请勿输入个人信息。' : '回答请核对原文，请勿输入密码或证件号。'}}</view>
   </view>
 </view>

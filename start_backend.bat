@@ -1,42 +1,31 @@
 @echo off
-chcp 65001 >nul
 setlocal
+chcp 65001 >nul
 cd /d "%~dp0"
-
 set "PORT=8000"
 if not "%~1"=="" set "PORT=%~1"
 
-netstat -ano -p tcp | findstr /C:"127.0.0.1:%PORT% " | findstr /C:"LISTENING" >nul
-if not errorlevel 1 (
-    echo Backend is already running on port %PORT%.
-    echo URL: http://127.0.0.1:%PORT%
+rem Skip broken virtual environments, including those left behind after moving the project.
+set "PYTHON="
+if defined CAMPUS_PYTHON call :probe "%CAMPUS_PYTHON%"
+if not defined PYTHON if exist "knowledge_base\.venv\Scripts\python.exe" call :probe "%~dp0knowledge_base\.venv\Scripts\python.exe"
+if not defined PYTHON if exist "D:\venvs\pytorch-gpu\Scripts\python.exe" call :probe "D:\venvs\pytorch-gpu\Scripts\python.exe"
+if not defined PYTHON call :probe python
+if not defined PYTHON if exist "D:\anaconda\python.exe" call :probe "D:\anaconda\python.exe"
+if not defined PYTHON (
+    echo 未找到已安装 pydantic 的 Python 3.10+。可通过 CAMPUS_PYTHON 指定解释器。
+    echo 安装后端依赖请在项目根目录运行 python -m pip install -r backend\requirements.txt
     pause
-    exit /b 0
+    exit /b 1
 )
 
-rem Prefer the project virtualenv, then the local GPU environment.
-set "PYTHON=python"
-if exist "knowledge_base\.venv\Scripts\python.exe" (
-    set "PYTHON=%~dp0knowledge_base\.venv\Scripts\python.exe"
-) else if exist "D:\venvs\pytorch-gpu\Scripts\python.exe" (
-    set "PYTHON=D:\venvs\pytorch-gpu\Scripts\python.exe"
-)
-
-echo ============================================================
-echo  Campus QA System - Backend
-echo  URL:  http://127.0.0.1:%PORT%
-echo  Stop: Press Ctrl+C in this window
-echo ============================================================
-echo.
-
-pushd backend
-"%PYTHON%" run.py --port %PORT%
+echo 校园知答  Python "%PYTHON%"
+"%PYTHON%" -X utf8 -u "%~dp0backend\run.py" --port "%PORT%"
 set "EXIT_CODE=%ERRORLEVEL%"
-popd
+if not "%EXIT_CODE%"=="0" if not "%EXIT_CODE%"=="-1" pause
+exit /b %EXIT_CODE%
 
-if not "%EXIT_CODE%"=="0" (
-    echo.
-    echo Startup failed. Check the Python environment and error above.
-    pause
-)
-endlocal
+:probe
+"%~1" -X utf8 -c "import sys, pydantic; sys.exit(sys.version_info < (3, 10) or tuple(map(int, pydantic.VERSION.split('.')[:2])) < (1, 10))" >nul 2>&1
+if not errorlevel 1 set "PYTHON=%~1"
+exit /b

@@ -9,7 +9,7 @@
 <view class="page" wx:else>
   <view class="doc-card">
     <view class="doc-title">{{doc.name}}</view>
-    <view class="doc-meta">{{doc.kb_name}} · 手册第 {{doc.page_start}}–{{doc.page_end}} 页 · 共 {{doc.chunks}} 条</view>
+    <view class="doc-meta">{{doc.kb_name}} · 第 {{doc.page_start}}–{{doc.page_end}} 页 · 共 {{doc.chunks}} 条</view>
     <view class="btn btn-primary doc-ask" hover-class="btn-hover" bindtap="ask">就这份文件提问</view>
   </view>
 

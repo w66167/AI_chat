@@ -16,6 +16,9 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const MP = path.join(ROOT, 'campus-assistant', 'miniprogram');
+const registry = JSON.parse(fs.readFileSync(path.join(ROOT, 'knowledge_base/data/libraries.json'), 'utf8'));
+const accessible = (identity) => registry.libraries.filter((kb) => kb.audience.includes(identity));
+const documentCount = (libs) => libs.filter((kb) => kb.index_ready).reduce((n, kb) => n + kb.documents.length, 0);
 const PORT = 18000 + Math.floor(Math.random() * 1000);
 const BASE = 'http://127.0.0.1:' + PORT;
 
@@ -25,15 +28,16 @@ const ui = { toasts: [], modals: [], nav: [], clipboard: '' };
 const requests = [];
 let confirmModals = true;      // wx.showModal 默认点「确定」
 let network = true;            // 置 false 模拟断网
+let wxLogins = 0;
 
 global.wx = {
   getStorageSync: (k) => (k in storage ? JSON.parse(JSON.stringify(storage[k])) : ''),
   setStorageSync: (k, v) => { storage[k] = JSON.parse(JSON.stringify(v)); },
-  login: ({ success }) => success({ code: 'mock-code' }),
+  login: ({ success }) => { wxLogins++; success({ code: 'mock-code' }); },
   showToast: (o) => ui.toasts.push(o.title),
   showModal: (o) => { ui.modals.push(o.title); if (o.success) o.success({ confirm: confirmModals }); },
   navigateTo: (o) => ui.nav.push(o.url),
-  switchTab: (o) => ui.nav.push('tab:' + o.url),
+  switchTab: (o) => { ui.nav.push('tab:' + o.url); if (o.success) o.success(); },
   reLaunch: (o) => { ui.nav.push('relaunch:' + o.url); if (o.complete) o.complete(); },
   pageScrollTo: () => {},
   setClipboardData: (o) => { ui.clipboard = o.data; },
@@ -169,15 +173,25 @@ async function run() {
   function loginRequests() { return requests.filter((request) => request.path === '/v1/auth/login').length; }
 
   const loginPage = mount('login');
+  network = false;
+  loginPage.onShow();
+  await until(() => !loginPage.data.checking, '首次连接失败');
+  assert.ok(loginPage.data.connectionError.includes('start_backend.bat'));
+  assert.equal(loginRequests(), 0);
   assert.equal(loginPage.data.selectedRole, 'student', '登录页默认选学生');
+  network = true;
+  loginPage.connect();
+  await until(() => loginPage.data.mode === 'dev', '重新连接服务');
+  assert.equal(loginPage.data.connectionError, '');
   await enter('guest');
   assert.equal(store.identity(), 'guest');
   assert.equal(store.profile().auth_mode, 'dev');
   assert.equal(store.read().loginComplete, true);
   assert.equal(loginRequests(), 1);
+  assert.equal(wxLogins, 0, '开发模式不等待微信凭证');
   console.log('PASS 登录页明确选择游客后，认证和身份绑定成功才进入首页');
 
-  // 2. 首页（游客）：示例问题来自后端，只列国家法规与访客系统，提示还有 28 份文件要绑定身份
+  // 2. 首页（游客）：示例问题来自后端，只列国家法规与访客系统
   const home = mount('home');
   home.onShow();
   await until(() => !home.data.loading, '首页加载');
@@ -187,12 +201,13 @@ async function run() {
   assert.ok(home.data.libraryNames.includes('国家教育法规'));
   assert.ok(home.data.libraryNames.includes('访客系统'), '游客的访客系统知识库也应正确展示');
   assert.deepEqual(home.data.categories, [{ name: '国家法规', count: 3 }, { name: '访客服务', count: 1 }]);
-  assert.equal(home.data.hidden, 28);
+  assert.equal(home.data.hidden, documentCount(registry.libraries.filter((kb) => !kb.audience.includes('guest'))));
   assert.ok(home.data.questions.length >= 3);
   const guestQuestions = home.data.questions.slice();
   assert.equal(home.data.suggestionsTitle, '游客常问');
   assert.ok(home.data.questionPlaceholder.includes(guestQuestions[0]));
-  console.log('PASS 首页（游客）：可查国家教育法规 3 份与访客系统 1 份，另有 28 份校内文件提示绑定身份');
+  assert.ok(guestQuestions.some((q) => q.includes('访客')));
+  console.log('PASS 首页（游客）：国家教育法规与访客系统，另有 ' + home.data.hidden + ' 份校内文件');
 
   // 3. 游客问校内规章 → 没有依据；问国家法规 → 作答并带出处
   const chat = mount('chat');
@@ -226,7 +241,12 @@ async function run() {
   mine.onShow();
   await until(() => mine.data.libraries.length > 0, '我的页加载');
   assert.equal(mine.data.devMode, true);
-  assert.equal(mine.data.libraries.length, 5, '知识库介绍仍展示五个库的受众与主题');
+  assert.deepEqual(mine.data.libraries.map((kb) => kb.id), registry.libraries.map((kb) => kb.id));
+  assert.deepEqual(mine.data.libraries.filter((kb) => kb.searchable).map((kb) => kb.id),
+    accessible('guest').filter((kb) => kb.index_ready).map((kb) => kb.id));
+  assert.equal(mine.data.showAll, false);
+  mine.toggleAll();
+  assert.equal(mine.data.showAll, true);
   assert.ok(mine.data.libraries.every((item) => item.summary && !/待补|未接入|knowledge_base\/|content_status|index_ready/.test(item.summary)),
     '用户介绍不能包含维护说明');
   for (const name of ['choose', 'bind', 'codeChange', 'submitCode']) assert.equal(typeof mine[name], 'undefined', '我的不能提供修改角色方法 ' + name);
@@ -246,7 +266,7 @@ async function run() {
   mine.onShow();
   await until(() => mine.data.libraries.length > 0 && mine.data.role.name === '学生', '学生我的页');
   assert.equal(mine.data.role.name, '学生');
-  assert.deepEqual(mine.data.libraries.filter((l) => l.accessible).map((l) => l.name), ['国家教育法规', '学生手册', '计算机学院培养方案']);
+  assert.deepEqual(mine.data.libraries.filter((l) => l.accessible).map((l) => l.id), accessible('student').map((l) => l.id));
   assert.equal(store.getMessages().length, 0);
   console.log('PASS 我的仅展示身份；退出清会话和待发送内容；从登录页重新选学生后权限扩大');
 
@@ -256,6 +276,9 @@ async function run() {
   const studentQuestions = home.data.questions.slice();
   assert.equal(home.data.suggestionsTitle, '学生常问');
   assert.equal(studentQuestions.length, 5);
+  home.rotateQuestions();
+  assert.notDeepEqual(home.data.questions, studentQuestions);
+  assert.equal(new Set(home.data.questions).size, 5);
   assert.notDeepEqual(studentQuestions, guestQuestions);
   assert.ok(home.data.questionPlaceholder.includes(studentQuestions[0]));
   home.ask(tap({ question: studentQuestions[0] }));
@@ -266,12 +289,20 @@ async function run() {
   // 6. 学生提问 → 命中住宿规定第二十二条；点出处进条文原文；翻页；复制；带草稿回问答
   chat.onShow();
   await until(() => chat.data.roleName === '学生' && chat.data.starters.length > 0, '问答页刷新身份');
+  assert.equal(chat.data.scopeOpen, false);
+  chat.toggleScope();
+  assert.equal(chat.data.scopeOpen, true);
   chat.sendQuestion('宿舍几点熄灯');
+  assert.equal(chat.data.scopeOpen, false, '提问时应收起知识库清单');
   await until(() => !chat.data.busy && chat.data.messages.length === 2, '学生提问');
   const answer = chat.data.messages[1];
   assert.equal(answer.kind, 'answer');
   assert.equal(answer.mode, 'excerpt', '后端没配模型密钥时给条文原文');
   assert.equal(answer.citations[0].chunkId, 'hb-510');
+  chat.toggleRelated(tap({ id: answer.id }));
+  assert.equal(chat.data.related[answer.id], true);
+  chat.toggleRelated(tap({ id: answer.id }));
+  assert.equal(chat.data.related[answer.id], false);
   assert.ok(!/\n\n出处：/.test(answer.text));
   assert.equal(store.read().messages.length, 2, '在校身份的对话写入本机');
   chat.openArticle(tap({ id: answer.citations[0].chunkId }));
@@ -309,23 +340,53 @@ async function run() {
   await until(() => !chat.data.busy && chat.data.messages.length === 8, '澄清');
   assert.equal(chat.data.messages[7].kind, 'clarify');
   assert.ok(chat.data.messages[7].suggestions.length > 0);
+  chat.copyAnswer(tap({ id: chat.data.messages[1].id }));
+  assert.ok(ui.clipboard.includes('熄灯') && ui.clipboard.includes('第174页'));
+  network = false;
   chat.feedback(tap({ id: chat.data.messages[3].id, value: 'resolved' }));
+  await until(() => !chat.data.sendingFeedback, '断网反馈');
+  assert.equal(chat.data.messages[3].feedback, '');
+  assert.ok(ui.toasts.at(-1).includes('未提交'));
+  network = true;
+  chat.feedback(tap({ id: chat.data.messages[3].id, value: 'resolved' }));
+  await until(() => !chat.data.sendingFeedback, '反馈提交确认');
   assert.equal(chat.data.messages[3].feedback, 'resolved');
   console.log('PASS 问答：补考问题命中学籍规定第二十二条；代办请求被拒并给途径；只说「奖学金」时先澄清；反馈已记录');
 
-  // 8. 知识库：目录 31 份 8 类（含培养方案）、从首页带分类、搜索、打开文件
+  // 8. 知识库：从首页带分类、学院筛选、搜索、打开文件
   const handbook = mount('handbook');
-  app.pendingCategory = '校园生活';
+  home.openCategory(tap({ name: '校园生活' }));
+  assert.equal(ui.nav.at(-1), 'tab:/pages/handbook/handbook');
   handbook.onShow();
   await until(() => !handbook.data.loading, '手册目录');
-  assert.equal(handbook.data.visible, 31);
+  assert.equal(handbook.data.visible, documentCount(accessible('student')));
   assert.equal(handbook.data.hidden, 0);
   assert.equal(handbook.data.categories.length, 9);
   assert.equal(handbook.data.category, '校园生活');
+  home.openHandbook();
+  assert.equal(ui.nav.at(-1), 'tab:/pages/handbook/handbook');
+  handbook.onShow();
+  assert.equal(handbook.data.category, '全部', '首页全部文件入口应取消之前的分类筛选');
+  const plans = handbook.data.groups.find((g) => g.category === '培养方案').docs;
+  assert.equal(new Set(plans.map((d) => d.key)).size, plans.length);
+  assert.deepEqual(handbook.data.colleges.slice(1).map((item) => item.id),
+    accessible('student').filter((item) => item.kind === 'college-plan').map((item) => item.id));
+  handbook.changeCategory(tap({ name: '培养方案' }));
+  handbook.selectCollege(typed('1'));
+  assert.equal(handbook.data.colleges[handbook.data.college].id, 'computer-major-plans');
+  assert.equal(plans.filter((d) => d.kb_id === handbook.data.colleges[1].id).length, 3);
+  handbook.keywordChange(typed('奖学金'));
+  handbook.search();
+  handbook.clearSearch();
   handbook.keywordChange(typed('熄灯'));
   handbook.search();
   await until(() => handbook.data.searched === '熄灯', '条文搜索');
   assert.equal(handbook.data.results[0].id, 'hb-510');
+  home.openHandbook();
+  handbook.onShow();
+  assert.equal(handbook.data.category, '全部');
+  assert.equal(handbook.data.searched, '');
+  assert.equal(handbook.data.college, 0);
   handbook.keywordChange(typed('毕业要求'));
   handbook.search();
   await until(() => handbook.data.searched === '毕业要求', '培养方案搜索');
@@ -352,7 +413,7 @@ async function run() {
   assert.equal(plan.data.doc.kb_id, 'computer-major-plans');
   assert.ok(plan.data.doc.name.includes('计算机科学与技术'));
   assert.ok(plan.data.chapters.reduce((n, c) => n + c.articles.length, 0) > 0);
-  console.log('PASS 知识库：31 份文件分 8 类、按分类进入、搜索命中手册与培养方案、搜不到时可转去问答、两类文件都能打开');
+  console.log('PASS 知识库：' + handbook.data.visible + ' 份文件，按学院筛选、清除搜索、两类文件都能打开');
 
   // 9. 提问记录：服务端保存，能展开、再问、清空
   const history = mount('history');
@@ -363,16 +424,43 @@ async function run() {
   await until(() => history.data.items.length === 0, '清空记录');
   console.log('PASS 提问记录：学生的 4 次提问都在服务端，清空后为空');
 
+  // 承接澄清时可只输入学院名。等待回答时，从首页带来的下一问应留作草稿。
+  home.draftChange(typed('数据结构几学分'));
+  home.submit();
+  assert.equal(home.data.draft, '');
+  chat.onShow();
+  assert.equal(chat.data.busy, true);
+  const count = chat.data.messages.length;
+  chat.clear();
+  assert.equal(chat.data.messages.length, count);
+  await until(() => !chat.data.busy, '课程澄清');
+  assert.equal(chat.data.messages.at(-1).kind, 'clarify');
+  chat.inputChange(typed('计算机学院'));
+  chat.send();
+  home.ask(tap({ question: '奖学金怎么评' }));
+  chat.onShow();
+  assert.equal(chat.data.input, '奖学金怎么评');
+  await until(() => !chat.data.busy, '回复学院名');
+  assert.equal(chat.data.messages.at(-1).citations[0].article, '课程：数据结构');
+  assert.ok(chat.data.messages.at(-1).text.includes('学分 4.0'));
+  assert.equal(chat.data.input, '奖学金怎么评');
+  console.log('PASS 跨页首问、澄清追问、回答中禁止清空、保留新问题草稿');
+
   // 10. 教师也必须退出后在登录页选择。错口令不能留下已登录状态。
   mine.signOut();
   await until(() => !store.isLoggedIn(), '退出学生');
   const teacherLogin = mount('login');
   teacherLogin.onShow();
   teacherLogin.chooseRole(tap({ identity: 'teacher' }));
+  teacherLogin.submit();
+  await until(() => !teacherLogin.data.busy && teacherLogin.data.needsCode, '教师口令提示');
+  assert.equal(store.isLoggedIn(), false);
+  assert.equal(store.token(), '');
   teacherLogin.codeChange(typed('wrong'));
   teacherLogin.submit();
   await until(() => !teacherLogin.data.busy && teacherLogin.data.error, '教师错误口令');
   assert.ok(teacherLogin.data.error.includes('口令不正确'));
+  assert.equal(teacherLogin.data.code, '');
   assert.equal(store.isLoggedIn(), false);
   assert.equal(store.token(), '', '认证成功但口令失败，不能保存临时令牌');
   teacherLogin.codeChange(typed('T-2026'));
@@ -381,7 +469,8 @@ async function run() {
   mine = mount('mine');
   mine.onShow();
   await until(() => mine.data.libraries.length > 0 && mine.data.role.identityType === 'teacher', '教师我的页');
-  assert.equal(mine.data.libraries.filter((l) => l.accessible).length, 4);
+  assert.deepEqual(mine.data.libraries.filter((l) => l.accessible).map((l) => l.id), accessible('teacher').map((l) => l.id));
+  assert.ok(!mine.data.libraries.find((kb) => kb.id === 'staff-handbook').searchable);
   home.onShow();
   assert.deepEqual(home.data.questions, [], '教师登录不能继续展示学生常问');
   await until(() => !home.data.loading && home.loadedFor === 'teacher', '教师首页常问');
@@ -411,6 +500,11 @@ async function run() {
   await until(() => !chat.data.busy && chat.data.error, '断网提问');
   assert.equal(chat.data.failedQuestion, '对处分不服怎么申诉');
   assert.equal(chat.data.messages.length, 0, '失败的提问不进对话');
+  chat.editQuestion();
+  assert.equal(chat.data.input, '对处分不服怎么申诉');
+  assert.equal(chat.data.error, '');
+  chat.send();
+  await until(() => !chat.data.busy && chat.data.error, '断网修改后重新提问');
   const offlineHome = mount('home');
   offlineHome.onShow();
   await until(() => !offlineHome.data.loading, '断网首页');
@@ -484,6 +578,10 @@ async function run() {
   assert.equal(store.token(), '');
   assert.equal(ui.nav.at(-1), 'relaunch:/pages/login/login');
   assert.equal(loginRequests(), beforeExpiry);
+  const freshLogin = mount('login');
+  freshLogin.onShow();
+  assert.ok(freshLogin.data.error.includes('过期'));
+  await until(() => !freshLogin.data.checking, '重新显示登录页');
   console.log('PASS 续登令牌失效清除会话并返回登录页，不静默重试登录');
 
   // 15. 再次显式登录后退出，仍必须停在登录页。

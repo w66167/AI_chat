@@ -40,6 +40,13 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------------------------------------------------------------- 基础
 
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionError:
+            # 请求超时或客户端离开页面时，连接也可能在读取下一条请求时断开。
+            self.close_connection = True
+
     def log_message(self, fmt, *args):
         print('[%s] %s' % (time.strftime('%H:%M:%S'), fmt % args), flush=True)
 
@@ -103,6 +110,8 @@ class Handler(BaseHTTPRequestHandler):
         不能把无效令牌悄悄当成游客：那样已绑定身份的用户令牌一过期，
         就会无声地降级成游客、查不到校内规章，而客户端收到的是 200，不知道该重新登录。"""
         user = auth.user_from_headers(self.headers)
+        if user and user.get('source') != auth.mode(deps.get_config()):
+            raise auth.AuthError('TOKEN_INVALID', '登录方式已切换，请重新登录', 401)
         if user is None and (self.headers.get('Authorization') or '').strip():
             raise auth.AuthError('TOKEN_INVALID', '登录已失效，请重新登录', 401)
         return user
@@ -146,6 +155,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(404, 'NOT_FOUND', '未知路径 %s' % path)
         try:
             return getattr(self, name)(query)
+        except ConnectionError:
+            raise
         except auth.AuthError as e:
             return self._error(e.status, e.code, e.message)
         except ValueError as e:
@@ -280,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             return self._error(422, 'VALIDATION_ERROR', str(e).splitlines()[0][:160])
 
-        record = req.dict() if hasattr(req, 'dict') else req.model_dump()
+        record = req.model_dump() if hasattr(req, 'model_dump') else req.dict()
         record['ts'] = time.strftime('%Y-%m-%dT%H:%M:%S')
         user = self._user()
         record['user'] = user['id'] if user else ''
@@ -371,5 +382,10 @@ pre{background:#f7f7f7;padding:12px;overflow:auto}td{padding:3px 14px 3px 0;vert
         self.wfile.write(body)
 
 
+class _CampusServer(ThreadingHTTPServer):
+    # Windows 的 SO_REUSEADDR 允许两个进程同时监听同一地址，导致请求随机落到旧进程。
+    allow_reuse_address = os.name != 'nt'
+
+
 def make_server(host='127.0.0.1', port=8000):
-    return ThreadingHTTPServer((host, port), Handler)
+    return _CampusServer((host, port), Handler)

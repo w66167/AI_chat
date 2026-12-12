@@ -14,6 +14,7 @@ import tempfile
 import threading
 import types
 import urllib.error
+import urllib.parse
 import urllib.request
 from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -30,10 +31,12 @@ for name in ('CAMPUS_LLM_API_KEY', 'CAMPUS_WECHAT_APPID', 'CAMPUS_WECHAT_SECRET'
 from app import answer, auth, deps, handbook, history, libraries, llm   # noqa: E402
 from app.schemas import AskRequest                                       # noqa: E402
 from app.server import make_server                                       # noqa: E402
+from app import server as server_module                                 # noqa: E402
 
 TMP = tempfile.mkdtemp(prefix='campus-test-')
 auth.reset_for_tests(os.path.join(TMP, 'users.json'), os.path.join(TMP, 'token.key'))
 history.reset_for_tests(os.path.join(TMP, 'history.json'))
+server_module.FEEDBACK_LOG = os.path.join(TMP, 'feedback.jsonl')
 
 CFG = deps.get_config()
 CFG.secrets = {}
@@ -70,6 +73,43 @@ def test_stale_vector_index_rebuilds_automatically():
         assert deps._build_vector(CFG) is expected
     kb_retriever.build_index.assert_called_once_with(CFG.kb, CFG.kb.model()[0])
     assert hybrid.build_retrievers.call_count == 2
+
+
+def test_warmup_serves_lexical_while_vector_loads():
+    started, release = threading.Event(), threading.Event()
+    fast = types.SimpleNamespace(chunks={'a': 1})
+    vector = types.SimpleNamespace(chunks={'b': 2})
+
+    def build(cfg):
+        started.set()
+        assert release.wait(5)
+        return vector
+
+    with mock.patch.dict(CFG.data, search={'backend': 'auto'}), \
+            mock.patch.dict(deps._state, retriever=None, ready=False, mode=''), \
+            mock.patch.object(deps, '_build_lexical', return_value=fast), \
+            mock.patch.object(deps, '_build_vector', side_effect=build):
+        thread = deps.warmup_async()
+        try:
+            assert started.wait(2)
+            assert deps.is_ready() and deps.status()['mode'] == 'lexical'
+            assert deps.get_retriever() is fast
+        finally:
+            release.set()
+            thread.join(5)
+        assert deps.get_retriever() is vector and deps.status()['mode'] == 'vector'
+        assert deps.get_chunks() == vector.chunks
+
+
+def test_warmup_keeps_lexical_on_vector_failure():
+    fast = types.SimpleNamespace(chunks={'a': 1})
+    with mock.patch.dict(CFG.data, search={'backend': 'auto'}), \
+            mock.patch.dict(deps._state, retriever=None, ready=False, mode=''), \
+            mock.patch.object(deps, '_build_lexical', return_value=fast), \
+            mock.patch.object(deps, '_build_vector', side_effect=RuntimeError('模型不可用')):
+        deps.warmup_async().join(5)
+        assert deps.get_retriever() is fast and deps.is_ready()
+        assert deps.status()['mode'] == 'lexical' and '模型不可用' in deps.status()['fallback_reason']
 
 
 def accepting(seen=None):
@@ -303,6 +343,8 @@ def test_llm_http_roundtrip():
 def test_llm_rejects_bad_outputs():
     def run():
         cases = [
+            ('非布尔判断', json.dumps({'answerable': 'false'}), '明确判断'),
+            ('无效引用结构', json.dumps({'answerable': True, 'cited': 1}), '格式异常'),
             ('编造数字', json.dumps({'answerable': True, 'answer': '23:00 熄灯', 'cited': [DORM]}), '没有的数字'),
             ('没有引用', json.dumps({'answerable': True, 'answer': '按时熄灯', 'cited': []}), '有效引用'),
             ('不是 JSON', '我认为应该按时熄灯', '没有返回 JSON'),
@@ -333,9 +375,44 @@ def test_llm_retries_without_json_mode_and_reports_http_errors():
             llm.generate(CFG, '宿舍几点熄灯', PASSAGES)
         except llm.LLMError as e:
             assert 'HTTP 401' in str(e)
+            assert 'invalid api key' not in str(e)
         else:
             raise AssertionError('密钥错误应当报错')
     with_fake_llm(run)
+
+
+def test_llm_retries_share_time_budget():
+    clock = [0.0]
+    timeouts = []
+
+    def elapse(delay):
+        clock[0] += delay
+
+    def timeout_call(req, timeout):
+        timeouts.append(timeout)
+        elapse(timeout)
+        raise TimeoutError()
+
+    settings = dict(llm.PROVIDERS['deepseek'], timeout=20, temperature=0, max_tokens=100,
+                    api_key='test', json_mode=True)
+    with mock.patch.object(llm.time, 'monotonic', side_effect=lambda: clock[0]), \
+            mock.patch.object(llm.time, 'sleep', side_effect=elapse), \
+            mock.patch.object(llm.urllib.request, 'urlopen', side_effect=timeout_call):
+        try:
+            llm.chat(settings, [])
+        except llm.LLMError as exc:
+            assert '超时' in str(exc)
+        else:
+            raise AssertionError('模型超时应触发原文降级')
+    assert timeouts == [20, 13.5] and clock[0] == 35
+
+
+def test_llm_reports_response_model():
+    content = json.dumps({'answerable': True, 'answer': '按时熄灯', 'cited': [DORM]})
+    result = {'model': 'served-model', 'choices': [{'message': {'content': content}}]}
+    with mock.patch.object(CFG, 'secrets', {'llm_api_key': 'test'}), mock.patch.object(
+            llm, '_post', return_value=result):
+        assert llm.generate(CFG, '宿舍几点熄灯', PASSAGES)['model'] == 'served-model'
 
 
 def test_llm_disabled_without_key():
@@ -387,6 +464,8 @@ def test_bind_identity_and_teacher_code():
             raise AssertionError('口令错误应当拒绝')
         assert auth.get_user(user['id'])['identity_type'] == 'student'
         assert auth.bind_identity(CFG, user['id'], 'teacher', 'T-2026')['identity_type'] == 'teacher'
+        CFG.secrets['teacher_code'] = '测试用中文口令'
+        assert auth.bind_identity(CFG, user['id'], 'teacher', '测试用中文口令')['identity_type'] == 'teacher'
     finally:
         CFG.secrets = {}
     assert auth.bind_identity(CFG, user['id'], 'guest')['bound_at'] == ''
@@ -469,6 +548,35 @@ def test_search_respects_identity():
     assert handbook.search('student', '') == []
 
 
+def test_recommended_answers_prefer_the_linked_article():
+    for title, expected in [('什么情况会被取消期末考试资格？', 'hb-137'),
+                            ('授予学士学位需要什么条件？', 'hb-214'),
+                            ('学校的纪律处分有哪几种？', 'hb-227')]:
+        result = ask(title)
+        assert result['citations'][0]['chunk_id'] == expected
+        assert title not in result['suggestions']
+    for title, expected in handbook.GUEST_SOURCES.items():
+        result = ask(title, identity='guest')
+        assert result['citations'][0]['chunk_id'] == expected
+        assert set(result['suggestions']) <= set(handbook.GUEST_QUESTIONS) - {title}
+
+
+def test_course_clarification_accepts_a_college_reply():
+    question = '数据结构几学分'
+    clarification = ask(question)
+    assert clarification['behavior'] == 'clarify'
+    assert len({c['kb']['id'] for c in clarification['citations']}) >= 2
+    assert all(c['article'] == '课程：数据结构' for c in clarification['citations'])
+    assert libraries.mentioned_colleges('管理学院') == ['major-n2']
+    assert set(libraries.mentioned_colleges('管理学院和理学院')) == {'major-n2', 'major-n6'}
+    for college, kb, credits in [('计算机学院', 'computer-major-plans', '4.0'), ('理学院', 'major-n6', '3.0'),
+                                 ('我是通信学院的', 'major-n7', '2.0')]:
+        result = ask(college, history_turns=[{'question': question}])
+        assert result['behavior'] == 'answer' and '学分 ' + credits in result['answer']
+        assert all(c['kb']['id'] == kb and c['article'] == '课程：数据结构' for c in result['citations'])
+    assert ask(question, identity='guest')['citations'] == []
+
+
 def test_suggestions_by_identity():
     guest, student, teacher = [handbook.suggestions(identity) for identity in ('guest', 'student', 'teacher')]
     assert LAW_APPEAL in guest['questions'] and guest['groups'] == []
@@ -520,7 +628,8 @@ def test_suggested_questions_have_answers_in_allowed_libraries():
             assert all(c['kb']['id'] in allowed for c in resp['citations']), (identity, question)
             assert all(c['kb']['id'] not in ('staff-handbook',) for c in resp['citations'])
             if identity == 'guest':
-                assert all(c['kb']['id'] == 'public-guide' for c in resp['citations']), question
+                expected = 'visitor-guide' if '访客' in question else 'public-guide'
+                assert all(c['kb']['id'] == expected for c in resp['citations']), question
 
 
 # ---------------------------------------------------------------- HTTP 接口
@@ -541,6 +650,50 @@ class Client:
                 return r.status, json.loads(r.read().decode('utf-8'))
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read().decode('utf-8'))
+
+
+def test_wechat_exchange_and_mode_change():
+    with make_server('127.0.0.1', 0) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        client = Client(server.server_port)
+        try:
+            client.token = auth.login(CFG, device_id='mode-change-device')['token']
+            with mock.patch.object(CFG, 'secrets', {'wechat_appid': 'test', 'wechat_secret': 'example'}):
+                assert client.call('/v1/me')[0] == 401
+                with mock.patch('app.auth.urllib.request.urlopen') as exchange:
+                    exchange.return_value.__enter__.return_value.read.return_value = b'{"openid":"same-user"}'
+                    login = auth.login(CFG, code='first-code')
+                    query = urllib.parse.parse_qs(urllib.parse.urlparse(exchange.call_args.args[0]).query)
+                    assert query['js_code'] == ['first-code'] and query['grant_type'] == ['authorization_code']
+                    assert login['user']['id'] == auth.login(CFG, code='second-code')['user']['id']
+                client.token = login['token']
+                status, profile = client.call('/v1/me')
+                assert status == 200 and profile['auth_mode'] == 'wechat'
+            assert client.call('/v1/me')[0] == 401
+        finally:
+            server.shutdown()
+
+
+def test_wechat_errors_are_sanitized():
+    with mock.patch.object(CFG, 'secrets', {'wechat_appid': 'test', 'wechat_secret': 'example'}):
+        for payload, expected in [
+            (b'{"errcode":40029,"errmsg":"example"}', 'WECHAT_LOGIN_FAILED'),
+            (b'{"openid":42}', 'WECHAT_LOGIN_FAILED'),
+            (b'[]', 'WECHAT_UNAVAILABLE'),
+            (b'not json', 'WECHAT_UNAVAILABLE'),
+            (urllib.error.URLError('example'), 'WECHAT_UNAVAILABLE'),
+        ]:
+            with mock.patch('app.auth.urllib.request.urlopen') as exchange:
+                if isinstance(payload, Exception):
+                    exchange.side_effect = payload
+                else:
+                    exchange.return_value.__enter__.return_value.read.return_value = payload
+                try:
+                    auth.login(CFG, code='mock-code')
+                except auth.AuthError as exc:
+                    assert exc.code == expected and 'example' not in exc.message
+                else:
+                    raise AssertionError('微信返回异常时不能签发登录凭证')
 
 
 def test_http_end_to_end():
@@ -672,8 +825,6 @@ def test_keepalive_connection_survives_unread_bodies():
 
 
 def main():
-    import app.server as server_module
-    server_module.FEEDBACK_LOG = os.path.join(TMP, 'feedback.jsonl')
     tests = [(n, f) for n, f in globals().items() if n.startswith('test_') and callable(f)]
     for name, fn in tests:
         fn()

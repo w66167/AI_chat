@@ -1,48 +1,66 @@
 <view class="page">
   <view class="notice" wx:if="{{offline}}">
-    <view>连不上服务，下面显示的是上次的身份信息。{{offlineReason}}</view>
-    <view class="notice-action" bindtap="retry">重新连接</view>
+    <view>暂时显示上次的身份信息。{{offlineReason}}</view>
+    <button class="notice-action" bindtap="retry">重新连接</button>
   </view>
 
   <view class="me">
-    <view class="me-avatar">{{role.avatar}}</view>
+    <image class="campus-art" src="/assets/campus.jpg" mode="aspectFill" aria-hidden="true"/>
+    <view class="pass-tint"></view>
     <view class="me-main">
-      <view class="me-name">{{role.name}}</view>
-      <view class="me-desc">{{role.description}}</view>
-      <view class="me-tag">可查 {{searchableCount}} 个知识库</view>
+      <view class="me-avatar"><image class="avatar-art" src="/assets/{{role.identityType}}.svg"/></view>
+      <view class="row-main">
+        <view class="me-name">{{role.name}}</view>
+        <view class="me-tag">{{devMode ? '开发账号' : '微信账号'}} · 可查 {{searchableCount}} 个知识库</view>
+      </view>
     </view>
+    <view class="me-desc">{{isGuest ? '国家教育法规与访客服务' : '学生手册、培养方案与教育法规'}}</view>
   </view>
-  <view class="me-note" wx:if="{{devMode}}">当前是开发模式登录：服务端没有配置小程序 AppID，按设备发放的本地账号。</view>
-  <view class="me-note" wx:elif="{{!isGuest}}">身份为自行声明，尚未经学校统一身份认证核验。</view>
+  <view class="me-note" wx:if="{{devMode}}">当前账号按设备识别，所选身份未经学校核验。</view>
+  <view class="me-note" wx:elif="{{!isGuest}}">身份由本人选择，尚未经学校统一身份认证核验。</view>
+
+  <view class="account-menu panel">
+    <button class="menu-item" hover-class="row-hover" bindtap="openHistory">
+      <view class="menu-symbol"><image class="menu-icon" src="/assets/history.svg"/></view>
+      <view class="row-main">
+        <view class="row-title">提问记录</view>
+        <view class="row-desc">{{isGuest ? '游客对话不会保存' : (devMode ? '查看本设备的历史提问' : '查看当前微信账号的历史提问')}}</view>
+      </view>
+      <view class="chevron"></view>
+    </button>
+    <button class="menu-item" hover-class="row-hover" bindtap="about">
+      <view class="menu-symbol menu-about"><image class="menu-icon" src="/assets/about.svg"/></view>
+      <view class="row-main">
+        <view class="row-title">关于校园知答</view>
+        <view class="row-desc">了解资料来源和服务范围</view>
+      </view>
+      <view class="chevron"></view>
+    </button>
+  </view>
+  <button class="sign-out" hover-class="btn-hover" bindtap="signOut">
+    <image class="exit-icon" src="/assets/exit.svg"/>退出登录
+  </button>
+  <view class="exit-note muted">退出后可重新选择身份</view>
 
   <view class="section">
-    <view class="section-head"><text class="section-title">知识库介绍</text></view>
+    <view class="section-head">
+      <text class="section-title">知识库介绍</text>
+      <button class="section-more" bindtap="toggleAll">{{showAll ? '只看可查' : '查看全部'}}</button>
+    </view>
     <view class="panel">
-      <view class="row library" wx:for="{{libraries}}" wx:key="id">
-        <view class="badge badge-1">库</view>
-        <view class="row-main">
-          <view class="library-head">
-            <text class="row-title">{{item.name}}</text>
+      <block wx:for="{{libraries}}" wx:key="id">
+        <view class="row library" wx:if="{{showAll || item.searchable}}" data-id="{{item.id}}" bindtap="toggleLibrary" hover-class="row-hover">
+          <view class="library-spine spine-{{index % 4}}"></view>
+          <view class="row-main">
+            <view class="library-head">
+              <text class="row-title">{{item.name}}</text>
+              <text class="muted">{{item.searchable ? item.documents + ' 份' : '当前不可查'}}</text>
+            </view>
+            <view class="row-desc" wx:if="{{expanded === item.id}}">{{item.summary}}</view>
           </view>
-          <view class="row-desc">{{item.summary}}</view>
+          <view class="chevron {{expanded === item.id ? 'down' : ''}}"></view>
         </view>
-      </view>
-    </view>
-  </view>
-
-  <view class="section">
-    <view class="panel">
-      <view class="row" hover-class="row-hover" bindtap="openHistory">
-        <view class="row-main"><view class="row-title">提问记录</view><view class="row-desc">{{isGuest ? '游客身份不保存提问记录' : '保存在服务端，换手机也能看'}}</view></view>
-        <view class="chevron"></view>
-      </view>
-      <view class="row" hover-class="row-hover" bindtap="about">
-        <view class="row-main"><view class="row-title">关于校园知答</view></view>
-        <view class="chevron"></view>
-      </view>
-      <view class="row" hover-class="row-hover" bindtap="signOut">
-        <view class="row-main"><view class="row-title sign-out">退出登录</view></view>
-      </view>
+      </block>
     </view>
   </view>
 </view>

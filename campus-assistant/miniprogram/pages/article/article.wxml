@@ -19,10 +19,10 @@
   </view>
 
   <view class="article-meta">
-    <view>手册第 {{item.page_start}}<text wx:if="{{item.page_end !== item.page_start}}">–{{item.page_end}}</text> 页</view>
+    <view>原文第 {{item.page_start}}<text wx:if="{{item.page_end !== item.page_start}}">–{{item.page_end}}</text> 页</view>
     <view>{{item.kb.name}}，{{item.scope}}</view>
     <view wx:if="{{item.needs_review}}">这一段是文件的导语，不是正式条款。</view>
-    <view>手册内容与学校文件不符的，以学校文件为准。</view>
+    <view>请以学校现行文件和适用年级的规定为准。</view>
   </view>
 
   <view class="article-actions">

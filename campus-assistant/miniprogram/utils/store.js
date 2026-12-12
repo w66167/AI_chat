@@ -37,7 +37,7 @@ function write(db) {
 function read() {
   const db = wx.getStorageSync(KEY);
   if (db && db.schemaVersion === 2) return clone(db);
-  return write(fresh());
+  return fresh();
 }
 function init() { return read(); }
 
@@ -55,7 +55,10 @@ function clearToken() { const db = read(); db.token = ''; db.loginComplete = fal
 function isLoggedIn() {
   const db = read();
   // 老版本的静默登录缓存也必须先走一次新登录页，明确选择本次使用的身份。
-  return !!(db.loginComplete && db.token && db.profile && db.profile.user);
+  const profile = db.profile;
+  return !!(db.loginComplete && typeof db.token === 'string' && db.token && profile &&
+    profile.user && profile.user.id && profile.user.identity_type === profile.identity_type &&
+    roles.some((role) => role.identityType === profile.identity_type));
 }
 
 // 后端返回的登录 / 身份结果统一从这里落地。
@@ -94,7 +97,7 @@ function profile() { return read().profile; }
 // 两者同源（knowledge_base/data/libraries.json），不会各说各话。
 function libraries() {
   const current = profile();
-  if (current && current.libraries.length) {
+  if (current && Array.isArray(current.libraries) && current.libraries.length) {
     // 介绍随小程序一同发布；旧登录缓存或尚未重启的服务不能把维护说明带回页面。
     // accessible 等权限字段仍完全使用服务端结果。
     return current.libraries.map((item) => {

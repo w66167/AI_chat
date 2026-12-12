@@ -1,43 +1,52 @@
 <view class="login">
-  <view class="login-hero">
-    <view class="login-school">杭州电子科技大学</view>
-    <view class="login-title">校园知答</view>
-    <view class="login-sub">选择本次使用的身份，问答范围与提问记录会按身份区分。</view>
+  <view class="campus-cover">
+    <image class="campus-art" src="/assets/campus.jpg" mode="aspectFill" aria-hidden="true"/>
+    <view class="cover-copy">
+      <view class="login-school">杭州电子科技大学</view>
+      <view class="cover-heading login-title">校园知答</view>
+      <view class="tagline">问校园事，查原文出处</view>
+    </view>
   </view>
-
   <view class="login-body">
-    <view class="notice" wx:if="{{error}}">{{error}}</view>
+    <view class="resume panel" wx:if="{{resuming}}">
+      <view class="section-title">{{busy ? '正在核对登录状态…' : '暂时无法继续登录'}}</view>
+      <view class="page-sub" wx:if="{{busy}}">验证通过后将自动进入首页</view>
+      <block wx:else>
+        <view class="page-sub">{{error}}</view>
+        <button class="btn btn-primary login-submit" bindtap="submit">重新连接</button>
+        <button class="btn btn-plain" bindtap="exitSession">退出登录，重新选择身份</button>
+      </block>
+    </view>
 
-    <view class="section">
-      <view class="section-head"><text class="section-title">选择身份</text></view>
-      <view class="role-list">
-        <view class="role-card {{item.identityType === selectedRole ? 'role-active' : ''}} {{busy || resuming ? 'is-disabled' : ''}}"
-          wx:for="{{roles}}" wx:key="identityType" data-identity="{{item.identityType}}"
-          hover-class="{{busy || resuming ? 'none' : 'role-hover'}}" bindtap="chooseRole">
-          <view class="role-avatar">{{item.avatar}}</view>
-          <view class="row-main">
-            <view class="role-head">
-              <text class="role-name">{{item.name}}</text>
-              <text class="role-state" wx:if="{{item.identityType === selectedRole}}">已选择</text>
-            </view>
-            <view class="role-desc">{{item.description}}</view>
-          </view>
+    <block wx:else>
+      <view class="section-head">
+        <text class="section-title">选择你的身份</text>
+        <text class="connection {{mode ? 'connected' : ''}}">{{checking ? '连接中…' : (mode ? (mode === 'dev' ? '本地开发模式' : '微信登录') : '未连接')}}</text>
+      </view>
+      <view class="notice" wx:if="{{connectionError}}">
+        <view>{{connectionError}}</view>
+        <button class="notice-action" bindtap="connect">重新连接</button>
+      </view>
+      <button class="role-card {{item.identityType === selectedRole ? 'active' : ''}}"
+        wx:for="{{roles}}" wx:key="identityType" data-identity="{{item.identityType}}"
+        hover-class="row-hover" bindtap="chooseRole" aria-label="{{item.name}}{{item.identityType === selectedRole ? '，已选中' : ''}}">
+        <view class="role-avatar role-{{item.identityType}}"><image class="role-art" src="/assets/{{item.identityType}}.svg" mode="aspectFit"/></view>
+        <view class="row-main">
+          <view class="role-name">{{item.name}}</view>
+          <view class="role-desc">{{item.hint}}</view>
         </view>
-      </view>
-    </view>
+        <view class="radio"></view>
+      </button>
 
-    <view class="section" wx:if="{{selectedRole === 'teacher'}}">
-      <view class="section-head"><text class="section-title">教师口令</text></view>
-      <view class="code-box">
-        <input class="code-input" value="{{code}}" password="{{true}}" placeholder="如需口令，请在此输入"
-          placeholder-class="code-placeholder" maxlength="64" disabled="{{busy || resuming}}" bindinput="codeChange"/>
+      <view class="code-box" wx:if="{{selectedRole === 'teacher' && needsCode}}">
+        <input value="{{code}}" password="{{true}}" placeholder="请输入教师口令" focus="{{true}}" confirm-type="done"
+          maxlength="64" disabled="{{busy}}" bindinput="codeChange" bindconfirm="submit"/>
       </view>
-      <view class="code-hint">后端未配置教师口令时，可直接登录。</view>
-    </view>
-
-    <view class="btn btn-primary login-submit {{busy || resuming ? 'is-disabled' : ''}}" hover-class="{{busy || resuming ? 'none' : 'btn-hover'}}" bindtap="submit">
-      {{resuming ? '正在核对登录状态…' : (busy ? '正在登录…' : '登录')}}
-    </view>
-    <view class="login-note">开发模式下，服务端按设备发放本地账号；身份由服务端按令牌认定。</view>
+      <view class="error" wx:if="{{error}}">{{error}}</view>
+      <button class="btn btn-primary login-submit" hover-class="btn-hover" bindtap="submit" disabled="{{busy}}" loading="{{busy}}">
+        {{busy ? (checking ? '正在连接' : '正在登录') : (connectionError ? '重新连接并登录' : (selectedRole === 'guest' ? '以游客身份进入' : (mode === 'wechat' ? '微信登录' : '进入校园知答')))}}
+      </button>
+      <view class="login-note">{{selectedRole === 'guest' ? '游客对话仅本次可见，不保存提问记录。' : (mode === 'dev' ? '提问记录按设备保存。所选身份未经学校核验。' : '提问记录随账号保存。所选身份未经学校核验。')}}</view>
+    </block>
   </view>
 </view>

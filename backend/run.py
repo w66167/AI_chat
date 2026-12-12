@@ -10,9 +10,22 @@ schemas.py 完全一致，换成 FastAPI 时只需把 server.py 的路由映射�
     在项目根目录双击 start_backend.bat
 """
 import argparse
+import http.client
 import sys
 
 from app.server import make_server
+
+
+def _existing_backend(host, port):
+    conn = http.client.HTTPConnection(host, port, timeout=2)
+    try:
+        conn.request('GET', '/v1/health')
+        response = conn.getresponse()
+        return response.status == 200 and response.getheader('Server', '').startswith('CampusQA/')
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        conn.close()
 
 
 def main():
@@ -21,8 +34,17 @@ def main():
     ap.add_argument('--port', type=int, default=8000)
     args = ap.parse_args()
 
-    httpd = make_server(args.host, args.port)
-    print('API 已启动：http://%s:%d   接口说明 /docs' % (args.host, args.port))
+    if not 1 <= args.port <= 65535:
+        ap.error('端口应在 1 到 65535 之间')
+    url = 'http://%s:%d' % (args.host, args.port)
+    try:
+        httpd = make_server(args.host, args.port)
+    except OSError as exc:
+        if _existing_backend(args.host, args.port):
+            print('校园知答已在运行：%s，可直接编译小程序。' % url)
+            return 0
+        print('无法监听 %s（%s）。请检查端口占用，或另选端口并同步修改小程序 BASE_URL。' % (url, exc))
+        return 1
 
     from app import auth, deps, llm
     cfg = deps.get_config()
@@ -31,14 +53,13 @@ def main():
                              else '未配置密钥 → 回答为条文原文（在 secrets.json 填 llm_api_key 后启用）'))
     print('  登录方式  %s' % ('微信登录' if auth.mode(cfg) == 'wechat'
                              else '开发模式（未配置小程序 AppID / AppSecret，按设备号发本地账号）'))
-    print('  检索器装配中，期间 /v1/health 返回 status=warming ……', flush=True)
-    deps.warmup_async()
-
-    print('按 Ctrl+C 停止。')
-    try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        print('\n已停止。')
+    with httpd:
+        deps.warmup_async()
+        print('API 已启动：%s   接口说明 /docs   按 Ctrl+C 停止。' % url, flush=True)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print('\n已停止。')
     return 0
 
 

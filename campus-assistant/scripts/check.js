@@ -37,9 +37,14 @@ assert.equal(JSON.parse(readSource('pages/handbook/handbook.json')).navigationBa
 assert.ok(readSource('pages/handbook/handbook.wxml').includes('<view class="page-title">知识库</view>'));
 assert.ok(readSource('pages/home/home.wxml').includes('{{suggestionsTitle}}'), '首页常问标题必须随服务端身份变化');
 assert.ok(!readSource('pages/home/home.wxml').includes('同学们常问'), '首页不能把所有身份都当成学生');
+const icons = require('../miniprogram/utils/categoryIcons');
+const assets = new Set([...Object.values(icons), ...store.roles.map((role) => role.identityType), 'guide', 'plan']
+  .map((name) => 'assets/' + name + '.svg'));
 for (const page of app.pages) {
   for (const ext of ['js', 'json', 'wxml', 'wxss']) assert.ok(fs.existsSync(path.join(mini, page + '.' + ext)), page + '.' + ext);
+  for (const match of readSource(page + '.wxml').matchAll(/src="\/(assets\/[\w.-]+)"/g)) assets.add(match[1]);
 }
+for (const asset of assets) assert.ok(fs.existsSync(path.join(mini, asset)), '缺少图片 ' + asset);
 for (const tab of app.tabBar.list) {
   assert.ok(app.pages.includes(tab.pagePath), tab.pagePath);
   // tabBar 图标必须是本地 PNG，缺了开发者工具会直接报错
@@ -281,11 +286,12 @@ assert.equal(store.deviceId(), device);
 console.log('PASS 本机状态：显式登录完成、旧缓存迁移、重新登录清空对话、游客对话不落盘、存储失败提示、退出登录');
 
 // ---- 后端回答 → 页面消息
-const generated = api.toMessage({ behavior: 'answer', answer_mode: 'generated', answer: '周日到周四 22:50 熄灯。',
+const generated = api.toMessage({ behavior: 'answer', answer_mode: 'generated', model: 'model-from-api', answer: '周日到周四 22:50 熄灯。',
   citations: [{ chunk_id: 'hb-510', doc: '住宿管理规定', article: '第二十二条', page_start: 174, kb: { name: '学生手册' } }],
   suggestions: ['晚归了怎么办？'], session_id: 's1', trace_id: 't1' });
 assert.equal(generated.kind, 'answer');
 assert.equal(generated.mode, 'generated');
+assert.equal(generated.model, 'model-from-api');
 assert.deepEqual(generated.citations[0], { chunkId: 'hb-510', doc: '住宿管理规定', article: '第二十二条', page: 174, kbName: '学生手册' });
 const excerpt = api.toMessage({ behavior: 'answer_with_caveat', answer_mode: 'excerpt', degraded: true,
   answer: '条文原文。\n\n出处：《住宿管理规定》第二十二条 第174页\n\n注意：以现行文件为准。', citations: [] });
@@ -320,8 +326,9 @@ async function checkAuth() {
   }
   function reply(req, statusCode, data) { req.success({ statusCode, data }); }
   async function finishLogin(identity, code) {
-    const result = api.login(identity, code || '');
+    const result = api.login(identity, code || '', 'dev');
     const auth = await take('/v1/auth/login');
+    assert.deepEqual(auth.data, { device_id: store.deviceId() });
     reply(auth, 200, session('guest', { token: identity + '-token' }));
     const binding = await take('/v1/me/identity');
     assert.equal(binding.data.identity_type, identity);
@@ -342,8 +349,32 @@ async function checkAuth() {
   assert.equal(wxLogins, 0);
   assert.equal(navigations.at(-1), '/pages/login/login');
 
+  const getCode = wx.login;
+  for (const attempt of [({ fail }) => fail(), ({ success }) => success({ code: ' ' })]) {
+    wx.login = attempt;
+    assert.equal((await api.login('student', '', 'wechat')).code, 'WX_LOGIN_FAILED');
+    assert.equal(requests.length, before, '微信取码失败不能改用设备号登录');
+  }
+  wx.login = getCode;
+  const changed = api.login('student', '', 'wechat');
+  const signed = await take('/v1/auth/login');
+  assert.deepEqual(signed.data, { code: 'mock-code' });
+  reply(signed, 200, session('guest', { token: 'temporary' }));
+  assert.equal((await changed).code, 'AUTH_MODE_CHANGED');
+  assert.equal(store.isLoggedIn(), false);
+
+  const wechat = api.login('student', '', 'wechat');
+  reply(await take('/v1/auth/login'), 200, session('guest', { auth_mode: 'wechat', token: 'temporary' }));
+  const bind = await take('/v1/me/identity');
+  assert.equal(store.isLoggedIn(), false);
+  reply(bind, 200, session('student', { auth_mode: 'wechat' }));
+  assert.equal((await wechat).ok, true);
+  assert.equal(store.profile().auth_mode, 'wechat');
+  api.signOut();
+  console.log('PASS 模拟微信取码、登录和身份绑定，拒绝无凭证与登录模式不一致的响应');
+
   // 后端认证成功但教师身份绑定失败：临时令牌不能变成已登录状态。
-  const wrongTeacher = api.login('teacher', 'wrong');
+  const wrongTeacher = api.login('teacher', 'wrong', 'dev');
   reply(await take('/v1/auth/login'), 200, session('student', { token: 'temporary-token' }));
   const wrongBinding = await take('/v1/me/identity');
   assert.equal(wrongBinding.data.identity_type, 'teacher');
@@ -356,7 +387,7 @@ async function checkAuth() {
   assert.equal(store.token(), '');
 
   // 登录请求尚未返回时退出：迟到响应不能重新登录，也不能继续绑定。
-  const abandoned = api.login('student');
+  const abandoned = api.login('student', '', 'dev');
   const delayedAuth = await take('/v1/auth/login');
   api.signOut();
   reply(delayedAuth, 200, session('guest', { token: 'abandoned-token' }));
@@ -366,7 +397,7 @@ async function checkAuth() {
   assert.equal(store.isLoggedIn(), false);
 
   // 绑定请求尚未返回时退出：即使服务器成功绑定，本机仍保持退出。
-  const interrupted = api.login('student');
+  const interrupted = api.login('student', '', 'dev');
   reply(await take('/v1/auth/login'), 200, session('guest', { token: 'interrupted-token' }));
   const delayedBinding = await take('/v1/me/identity');
   api.signOut();
