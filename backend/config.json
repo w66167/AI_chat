@@ -13,8 +13,7 @@
     }
   },
   "llm": {
-    "passages": 8,
-    "provider": "deepseek"
+    "passages": 8
   },
   "session": {
     "max_turns": 5,
