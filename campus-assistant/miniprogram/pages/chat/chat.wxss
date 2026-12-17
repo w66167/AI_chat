@@ -61,5 +61,7 @@ page { height: 100%; }
 
 .composer { flex-shrink: 0; background: var(--card); border-top: 1rpx solid var(--line); padding: 18rpx 24rpx; padding-bottom: calc(18rpx + env(safe-area-inset-bottom)); }
 .composer-row { display: flex; align-items: center; background: var(--bg); border-radius: 48rpx; padding: 8rpx 8rpx 8rpx 24rpx; }
-.composer-input { flex: 1; min-width: 0; height: 72rpx; font-size: 28rpx; }
+.composer-input { flex: 1; min-width: 0; height: 72rpx; font-size: 28rpx; margin-right: 16rpx; }
+/* 发送键宽度在这里定死：输入框按剩余宽度铺开，长问题也只滚动输入框，不再被按钮压住。 */
+.composer .send-action { flex: none; width: 132rpx; min-width: 0; max-width: 132rpx; height: 68rpx; margin: 0; padding: 0; border-radius: 100rpx; font-size: 25rpx; }
 .composer-hint { font-size: 22rpx; color: var(--ink-3); text-align: center; margin-top: 12rpx; }

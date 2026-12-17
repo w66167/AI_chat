@@ -7,7 +7,7 @@
 .home .page { position: relative; margin-top: -54rpx; padding-top: 0; }
 .ask { display: flex; align-items: center; background: var(--card); border-radius: 56rpx; padding: 12rpx 12rpx 12rpx 30rpx; box-shadow: 0 10rpx 32rpx rgba(32, 98, 140, .14); }
 .ask-input { flex: 1; min-width: 0; height: 80rpx; font-size: 27rpx; margin-right: 10rpx; }
-.ask .send-action { width: 144rpx; margin: 0; }
+.ask .send-action { flex: none; width: 132rpx; min-width: 0; max-width: 132rpx; height: 68rpx; margin: 0; border-radius: 100rpx; }
 .ask-placeholder { color: var(--ink-3); font-size: 24rpx; }
 .home .section { margin-top: 30rpx; }
 .section-more .icon { width: 28rpx; height: 28rpx; margin-right: 8rpx; }
