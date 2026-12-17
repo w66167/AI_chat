@@ -14,7 +14,7 @@
 import math
 import re
 
-from . import deps, generator, handbook, libraries, llm, qa, session
+from . import deps, entity_aliases, generator, handbook, libraries, llm, qa, session
 
 # 越界请求：代办理、查个人数据、投诉转办、催办（FR-20 / FR-03）
 BOUNDARY_RULES = [
@@ -191,10 +191,14 @@ def _ranked_hits(retriever, query, allowed, pool):
         ref = next((e.get('handbook_ref') for e in _qa_entries()
                     if e['title'] == query and not e.get('chunk_id')), None)
     chunks = retriever.chunks
-    course_query = re.search(r'几学分|多少学分|学分是|学分为|几学期|开课学期', query)
-    # BM25 已给全部条文打分。点名学院时先过滤再截断，防止同名课挤掉该院的课程表。
-    full = (ref or course_query) and getattr(retriever, 'confidence', None)
-    ranked = libraries.filter_hits(retriever.search(query, k=len(chunks) if full else pool), allowed)
+    retrieval_query = entity_aliases.expand_query(query, chunks)
+    detail_query = re.search(r'几学分|多少学分|学分是|学分为|几学期|开课学期', retrieval_query)
+    # 学分、学期问题扩大候选召回范围，但保留检索器的原始相关性排序。
+    # 不能只因课程名是问句某段文字的子串，就把课程表覆盖更相关的毕业要求等条文。
+    # 点名学院时先过滤再截断，防止同名课挤掉该院的课程表。
+    full = (ref or detail_query) and getattr(retriever, 'confidence', None)
+    search_limit = len(chunks) if full else pool
+    ranked = libraries.filter_hits(retriever.search(retrieval_query, k=search_limit), allowed)
     if query in handbook.GUEST_SOURCES:
         ranked.sort(key=lambda hit: hit[0] != handbook.GUEST_SOURCES[query])
         return ranked[:pool]
@@ -205,21 +209,6 @@ def _ranked_hits(retriever, query, allowed, pool):
                     and chunk.page_start <= ref['page'] <= chunk.page_end)
         ranked.sort(key=is_source, reverse=True)
         return ranked[:pool]
-    if course_query:
-        # 同名课的课程设计、实践、毕业要求观测点都可能排在课程表前面。
-        courses = [hit for hit in ranked if chunks[hit[0]].article.startswith('课程：')
-                   and len(chunks[hit[0]].article) > 4 and chunks[hit[0]].article[3:] in query
-                   and '学分 ' in chunks[hit[0]].text]
-        if courses:
-            longest = max(len(chunks[cid].article) for cid, _ in courses)
-            matches = [hit for hit in courses if len(chunks[hit[0]].article) == longest]
-            if len({chunks[cid].article for cid, _ in matches}) == 1:
-                named = [hit for hit in matches if re.sub(r'^.*?\d{4}级|培养方案$', '', chunks[hit[0]].doc) in query]
-                if named:
-                    return named[:pool]
-                if '第二学士' not in query:
-                    matches.sort(key=lambda hit: '第二学士' in chunks[hit[0]].doc)
-                return matches[:pool]
     return ranked[:pool]
 
 

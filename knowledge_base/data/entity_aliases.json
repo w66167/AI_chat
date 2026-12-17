@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "_note": "检索实体简称表。alias 是用户常用简称，canonical 必须能在课程条目或培养方案文件名中找到。新增简称只改这里，无需重建向量索引，重启后端生效。",
+  "entities": [
+    {
+      "type": "major",
+      "canonical": "软件工程",
+      "aliases": ["软工"]
+    },
+    {
+      "type": "major",
+      "canonical": "计算机科学与技术",
+      "aliases": ["计科"]
+    },
+    {
+      "type": "major",
+      "canonical": "计算机科学与技术（第二学士学位）",
+      "aliases": ["计科二学位", "计科二学士", "二学位计科"]
+    },
+    {
+      "type": "course",
+      "canonical": "数据结构",
+      "aliases": ["数构", "DS"]
+    },
+    {
+      "type": "course",
+      "canonical": "操作系统",
+      "aliases": ["OS"]
+    },
+    {
+      "type": "course",
+      "canonical": "计算机网络",
+      "aliases": ["计网"]
+    },
+    {
+      "type": "course",
+      "canonical": "计算机组成原理",
+      "aliases": ["计组", "COA"]
+    },
+    {
+      "type": "course",
+      "canonical": "面向对象程序设计",
+      "aliases": ["OOP", "面向对象"]
+    },
+    {
+      "type": "course",
+      "canonical": "高等数学",
+      "aliases": ["高数"]
+    },
+    {
+      "type": "course",
+      "canonical": "离散数学",
+      "aliases": ["离散"]
+    },
+    {
+      "type": "course",
+      "canonical": "数据库",
+      "aliases": ["DB"]
+    }
+  ]
+}
